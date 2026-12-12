@@ -1,0 +1,291 @@
+openapi: 3.1.0
+info:
+  title: Personal Expense Tracker API
+  version: 1.0.0
+  description: MVP API contract. See api-contract.md and data-model.md for behavioral rules.
+servers:
+  - url: /api/v1
+security:
+  - bearerAuth: []
+paths:
+  /health/live:
+    get:
+      operationId: healthLive
+      security: []
+      responses:
+        '200':
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ok }
+  /health/ready:
+    get:
+      operationId: healthReady
+      security: []
+      responses:
+        '200':
+          description: Service and database are ready
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status]
+                properties:
+                  status: { type: string, const: ready }
+        '503':
+          description: Dependency unavailable
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+  /me:
+    get:
+      operationId: getMe
+      responses:
+        '200':
+          description: Current internal account
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, status]
+                properties:
+                  id: { type: string, format: uuid }
+                  email: { type: [string, 'null'], format: email }
+                  status: { type: string, enum: [active, disabled] }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /categories:
+    get:
+      operationId: listCategories
+      responses:
+        '200':
+          description: Active categories owned by caller
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Category' }
+    post:
+      operationId: createCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '201':
+          description: Created category
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /categories/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    patch:
+      operationId: updateCategory
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 80 }
+      responses:
+        '200':
+          description: Updated category
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Category' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteCategory
+      responses:
+        '204': { description: Soft deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /transactions:
+    get:
+      operationId: listTransactions
+      parameters:
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - in: query
+          name: cursor
+          schema: { type: string }
+      responses:
+        '200':
+          description: Newest first, cursor-paginated
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next_cursor]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Transaction' }
+                  next_cursor: { type: [string, 'null'] }
+    post:
+      operationId: createTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+      responses:
+        '201':
+          description: Created transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '422': { $ref: '#/components/responses/Validation' }
+  /transactions/{id}:
+    parameters:
+      - $ref: '#/components/parameters/id'
+    get:
+      operationId: getTransaction
+      responses:
+        '200':
+          description: Owned transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateTransaction
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/TransactionInput' }
+      responses:
+        '200':
+          description: Updated transaction
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Transaction' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      operationId: deleteTransaction
+      responses:
+        '204': { description: Soft deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/summary:
+    get:
+      operationId: getSummary
+      parameters:
+        - in: query
+          name: from
+          required: true
+          schema: { type: string, format: date }
+        - in: query
+          name: to
+          required: true
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Totals grouped separately by currency
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [currency, income, expenses, net]
+                  properties:
+                    currency: { $ref: '#/components/schemas/Currency' }
+                    income: { $ref: '#/components/schemas/DecimalAmount' }
+                    expenses: { $ref: '#/components/schemas/DecimalAmount' }
+                    net: { type: string, pattern: '^-?[0-9]+(\.[0-9]{1,3})?$' }
+        '422': { $ref: '#/components/responses/Validation' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    id:
+      in: path
+      name: id
+      required: true
+      schema: { type: string, format: uuid }
+  schemas:
+    Currency:
+      type: string
+      pattern: '^[A-Z]{3}$'
+      description: Supported ISO 4217 code; see api-contract.md.
+    DecimalAmount:
+      type: string
+      pattern: '^[0-9]{1,12}(\.[0-9]{1,3})?$'
+      description: Positive decimal text. Currency-specific precision applies; JSON numbers are not allowed.
+    TransactionInput:
+      type: object
+      required: [kind, amount, currency, occurred_at]
+      properties:
+        kind: { type: string, enum: [income, expense] }
+        amount: { $ref: '#/components/schemas/DecimalAmount' }
+        currency: { $ref: '#/components/schemas/Currency' }
+        occurred_at: { type: string, format: date-time }
+        category_id: { type: [string, 'null'], format: uuid }
+        description: { type: [string, 'null'], maxLength: 500 }
+    Transaction:
+      allOf:
+        - $ref: '#/components/schemas/TransactionInput'
+        - type: object
+          required: [id, created_at, updated_at, category_name]
+          properties:
+            id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
+            updated_at: { type: string, format: date-time }
+            category_name: { type: [string, 'null'] }
+    Category:
+      type: object
+      required: [id, name, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, minLength: 1, maxLength: 80 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    Problem:
+      type: object
+      required: [type, title, status, code, request_id]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code: { type: string }
+        detail: { type: string }
+        field_errors: { type: object, additionalProperties: { type: string } }
+        request_id: { type: string, format: uuid }
+  responses:
+    Unauthorized:
+      description: Missing or invalid bearer token
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Missing or not owned; ownership failures do not disclose existence
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Duplicate or conflicting state
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Validation:
+      description: Invalid input
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
