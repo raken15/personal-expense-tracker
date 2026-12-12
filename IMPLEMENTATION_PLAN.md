@@ -10,6 +10,12 @@ This plan is the agreed sequence for implementing the local MVP. Work one milest
 - When choosing an option the documentation does not specify, explain the choice and why, including important tradeoffs. Ask the owner before proceeding with a consequential product or architecture choice. For routine, reversible implementation details, make a reasonable choice and explain it.
 - Report only checks that were actually run and their observed results.
 
+## Current progress
+
+- **Milestone 1: complete.** Rust API and React/TypeScript/Vite skeletons are initialized with lockfiles. The API liveness route and frontend were started successfully; both projects built.
+- **Next: Milestone 2.** Implement decimal-safe money and currency rules, then the PostgreSQL schema and migrations as described below.
+- Start each milestone on a descriptively named branch and do its work there. If several branches are needed, work on them one at a time. Avoid pushing directly to `main` when the repository workflow allows.
+
 ## Milestone 1 — Create the runnable project skeleton
 
 ### Steps

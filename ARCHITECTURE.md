@@ -1,7 +1,7 @@
 # Personal Expense Tracker Architecture
 
 ## Status
-All product functionality is planned. Milestone 1 has initialized the Rust API and React/TypeScript/Vite projects with locked dependencies; only a liveness route and frontend placeholder exist.
+Milestone 1 is complete. The Rust API and React/TypeScript/Vite projects have locked dependencies; the API currently serves only a liveness route, and the frontend is a placeholder. No money rules, database, authentication, or product features are implemented. Milestone 2 (money rules and PostgreSQL schema) is next.
 
 ## Product
 A public multi-user application for recording income and expenses, with user-owned transactions and categories. The MVP supports multiple currencies but keeps totals separate and does not convert.
@@ -22,5 +22,5 @@ API and machine-readable OpenAPI contracts are in docs/api-contract.md and docs/
 ## Planned layout
 backend/ Rust API; frontend/ React app; tests/ cross-cutting tests; docs/ contracts and ADRs; .github/workflows/ CI definitions. Docker, WSL, and provider-specific hosting are not assumed.
 
-## Initial implementation milestone
-Initialize backend/frontend projects and locked dependencies; implement migrations plus money/currency domain rules; then Auth0 validation and identity provisioning; tenant-safe categories and transactions; API and grouped reports; frontend integration. Apply the acceptance gates in docs/testing-security-operations.md. Account deletion/retention policy must be settled before public launch, but does not block local implementation.
+## Implementation sequence
+Milestone 1 initialized the backend/frontend projects and locked dependencies. Continue with money/currency domain rules and database migrations, then Auth0 validation and identity provisioning, tenant-safe categories and transactions, API and grouped reports, frontend integration, and acceptance hardening. The detailed sequence and completion checks are in IMPLEMENTATION_PLAN.md. Apply the acceptance gates in docs/testing-security-operations.md. Account deletion/retention policy must be settled before public launch, but does not block local implementation.
