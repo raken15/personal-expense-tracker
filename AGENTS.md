@@ -9,6 +9,7 @@
 - Before running PowerShell commands, explain clearly what each command does, which options or flags it uses, and why those choices are appropriate. Do this before requesting approval for a command that needs approval, so the owner can make an informed decision.
 - When a command would be a useful learning exercise, offer the exact command, explain what it does and what to expect, and let the owner choose whether to run it. Use this selectively; routine steps should not become exercises that slow progress.
 - Make ordinary, reversible progress autonomously. Ask for input when a genuine product decision, missing requirement, or consequential tradeoff needs the owner's judgment.
+- Start each new implementation milestone on a descriptively named branch and do the milestone's work there. If work needs multiple branches, handle them one at a time. Avoid pushing directly to `main` when the repository workflow allows; use a milestone branch for pushes and integration.
 - Be accurate about what was inspected, changed, and verified. Make no claim of success without evidence.
 - Keep updates and explanations focused, and distinguish required work from optional improvements.
 
