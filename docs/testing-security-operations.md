@@ -1,6 +1,6 @@
 # Testing, Security, and Operations Acceptance
 
-These are implementation/release gates; no tests or implementation are claimed to exist.
+These are implementation/release gates. Milestone 2 currently implements domain unit checks for amount bounds, currency precision, and allow-list membership, plus a PostgreSQL integration check for migration application, identity uniqueness, tenant-safe category references, money constraints, category soft deletion, and rollback. Authentication, API, frontend, and operational checks remain future work.
 
 ## Tests
 - Domain unit: amount bounds/scale, ISO currencies, income/expense semantics, normalization, UTC date limits, summaries split by currency.

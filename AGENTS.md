@@ -6,6 +6,8 @@
 - Treat the current repository and its documentation as the source of truth. Inspect relevant files before relying on remembered or assumed decisions.
 - Help the project owner understand the work as it progresses. Explain unfamiliar concepts, important commands, and meaningful changes in clear, concise language.
 - After finishing an implementation, clearly and concisely list each newly created file and its purpose. Do not list files that were only modified.
+- After completing code changes, suggest commit message(s) grouped by logical changes, anticipating that the owner may commit them next. Use separate messages when the work naturally belongs in multiple commits; do not stage or commit unless explicitly asked.
+- When the branch appears complete, provide a proposed Pull Request title and description summarizing the changes and verification. Do not create or submit the Pull Request unless explicitly asked.
 - Before running PowerShell commands, explain clearly what each command does, which options or flags it uses, and why those choices are appropriate. Do this before requesting approval for a command that needs approval, so the owner can make an informed decision.
 - When a command would be a useful learning exercise, offer the exact command, explain what it does and what to expect, and let the owner choose whether to run it. Use this selectively; routine steps should not become exercises that slow progress.
 - Make ordinary, reversible progress autonomously. Ask for input when a genuine product decision, missing requirement, or consequential tradeoff needs the owner's judgment.

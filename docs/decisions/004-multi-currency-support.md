@@ -10,4 +10,4 @@ Store an uppercase supported ISO 4217 alpha-3 code with each amount. The applica
 The allow-list and minor-unit exponent govern validation. See docs/data-model.md and docs/api-contract.md.
 
 ## Implementation status
-Planned; currency validation and reporting are not implemented.
+Implemented in Milestone 2 as a checked-in list derived from the SIX ISO 4217 List One XML published 2026-09-17. Only currency entries with 0, 2, or 3 minor-unit digits are supported; funds, entries without a minor unit, and codes with four-digit precision are excluded. The application and database constraints use the same versioned currency/precision set.

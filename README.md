@@ -17,5 +17,8 @@ Start the API with `cd backend; cargo run --locked` (http://127.0.0.1:3000/healt
 ## Documentation
 Start with [architecture](ARCHITECTURE.md). Detailed contracts: [authentication](docs/authentication.md), [API](docs/api-contract.md), [OpenAPI 3.1 schema](docs/openapi.yaml), [data model](docs/data-model.md), [testing/security/operations](docs/testing-security-operations.md), and [dependency policy](docs/dependency-policy.md). Decision records are in [docs/decisions](docs/decisions/).
 
+## Database setup
+Set `DATABASE_URL` to a PostgreSQL database, then run `cd backend; cargo run --bin migrate` to apply the versioned SQLx migrations. To run the PostgreSQL integration check, set `DATABASE_URL` to a disposable database and run `cd backend; cargo test`.
+
 ## Status
-Milestone 1 is complete: the Rust API serves a liveness response, and the React/Vite frontend starts and builds. Database, authentication, and product features are not implemented. The GitHub remote is connected; CI is deferred. Milestone 2, covering money rules and the PostgreSQL schema, is next. Docker and WSL are not required by default.
+Milestones 1 and 2 are complete. The Rust API serves a liveness response; decimal-safe money and currency rules, the versioned ISO 4217 snapshot, PostgreSQL migrations, and domain/schema checks are implemented. Auth0, product routes, and frontend features are not implemented yet. The GitHub remote is connected; CI is deferred. Docker and WSL are not required by default.
