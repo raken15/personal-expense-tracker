@@ -1,4 +1,4 @@
-use axum::{routing::get, Json, Router};
+use axum::{Json, Router, routing::get};
 use std::net::SocketAddr;
 
 async fn health_live() -> Json<serde_json::Value> {
