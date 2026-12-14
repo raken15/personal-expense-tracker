@@ -16,7 +16,9 @@ This plan is the agreed sequence for implementing the local MVP. Work one milest
 - **Milestone 2: complete.** Added decimal-safe money and currency rules, a versioned ISO 4217 allow-list, PostgreSQL migrations, and domain/schema checks. Five domain tests and one PostgreSQL schema integration test passed. The schema uses unconstrained `NUMERIC` with explicit bounds and scale checks because a NUMERIC typmod rounds values before constraints can reject excess scale.
 - **Milestone 3: complete.** Added a bounded PostgreSQL runtime pool, separate migration URL and role grants, readiness endpoint, Auth0 RS256/JWKS token validation with bounded JWKS caching, and atomic internal identity provisioning at `/api/v1/me`. The owner created local PostgreSQL roles, confirmed persistent data after service restart, configured the Auth0 API, and received a successful live `/api/v1/me` response. Automated JWT validation, JWKS refresh/outage, identity mapping, concurrency, and PostgreSQL schema checks passed against the disposable test database.
 - **Milestone 3d: complete.** Separated account provisioning from Auth0 token verification and HTTP routing; added shared problem responses, request IDs, explicit CORS, a 64 KiB JSON request limit, configurable process-local IP/account rate limits, and privacy-safe JSON request logs. Corrected ADR and project status text, API/OpenAPI contract paths and errors, and separated PostgreSQL account/schema integration tests from unit tests that need private module access. Verification: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (17 unit tests and two PostgreSQL integration tests), frontend build/lint, and Redocly OpenAPI lint passed. Redocly reports only the optional missing license metadata recommendation.
-- **Next:** Begin Milestone 4a, implementing user-owned categories.
+- **Milestone 4:** complete. Categories, transactions, and currency-separated summaries are implemented and backend route acceptance checks pass.
+- **Milestone 5:** frontend implementation complete; frontend build and lint pass. Live browser acceptance with configured Auth0 and the persistent PostgreSQL database remains for Milestone 6.
+- **Next:** Complete Milestone 6 acceptance checks and operational documentation.
 - Start each milestone on a descriptively named branch and do its work there. If several branches are needed, work on them one at a time. Avoid pushing directly to `main` when the repository workflow allows.
 
 ## Milestone 1 — Create the runnable project skeleton
@@ -143,9 +145,11 @@ Add inclusive UTC date-range summaries, grouped by currency.
 
 ## Milestone 5 — Connect the frontend
 
+**Implementation status: complete.** The frontend uses Auth0's React SDK with memory-only token caching, requests the configured API audience, and provides overview, category, and transaction screens. Live end-to-end acceptance still requires the owner's Auth0 tenant and persistent database and is tracked in Milestone 6.
+
 ### 5a. Add sign-in and API connection
 
-Configure the Auth0 React SDK and make a basic authenticated API request. Configure explicit CORS for the local frontend origin before making the browser request; allow only the required origins, methods, and headers, with no wildcard or credentials.
+Configure the Auth0 React SDK and make authenticated API requests. Configure explicit CORS for the local frontend origin before making the browser request; allow only the required origins, methods, and headers, with no wildcard or credentials. Frontend settings and local startup steps are in `docs/frontend-setup.md`.
 
 **Learn:** The SDK keeps access tokens in memory as specified by the project's authentication policy.
 
@@ -153,7 +157,7 @@ Configure the Auth0 React SDK and make a basic authenticated API request. Config
 
 ### 5b. Add category and transaction screens
 
-Build category and transaction screens using the implemented API, including create, list, update, and soft delete. Support transaction pagination and show the saved category name consistently with the snapshot rule chosen in Milestone 4.
+Build category and transaction screens using the implemented API, including create, list, update, and soft delete. Support transaction pagination and show the saved category name consistently with the snapshot rule chosen in Milestone 4. The implementation is complete.
 
 **Learn:** Keep amounts as decimal strings in the browser; converting them to JavaScript numbers can lose precision.
 
@@ -161,7 +165,7 @@ Build category and transaction screens using the implemented API, including crea
 
 ### 5c. Add the summary view
 
-Show date-filtered totals with each currency listed separately.
+Show date-filtered totals with each currency listed separately. The implementation is complete.
 
 **Verify / done:** The UI displays the API summary without combining unlike currencies.
 
