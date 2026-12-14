@@ -43,7 +43,7 @@ pub enum AuthError {
     Unavailable,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 struct Claims {
     sub: String,
     email: Option<String>,
@@ -277,20 +277,14 @@ async fn resolve_user(
             .map(|v| v.trim().to_lowercase())
             .filter(|v| !v.is_empty());
         let mut tx = pool.begin().await?;
-        let user_insert =
-            sqlx::query("INSERT INTO app_users (id, email_normalized) VALUES ($1, $2)")
-                .bind(user_id)
-                .bind(&email)
-                .execute(&mut *tx)
-                .await;
-        if let Err(error) = user_insert {
-            let email_collision = error
-                .as_database_error()
-                .and_then(|error| error.constraint())
-                == Some("app_users_email_normalized_key");
-            if !email_collision || email.is_none() {
-                return Err(error);
-            }
+        let inserted_user = sqlx::query(
+            "INSERT INTO app_users (id, email_normalized) VALUES ($1, $2) ON CONFLICT (email_normalized) DO NOTHING RETURNING id",
+        )
+        .bind(user_id)
+        .bind(&email)
+        .fetch_optional(&mut *tx)
+        .await?;
+        if inserted_user.is_none() {
             sqlx::query("INSERT INTO app_users (id) VALUES ($1)")
                 .bind(user_id)
                 .execute(&mut *tx)
@@ -319,3 +313,7 @@ async fn resolve_user(
         status: "active",
     }))
 }
+
+#[cfg(test)]
+#[path = "../tests/auth/auth_unit_tests.rs"]
+mod tests;

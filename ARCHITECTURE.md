@@ -1,7 +1,7 @@
 # Personal Expense Tracker Architecture
 
 ## Status
-Milestones 1 and 2 are complete. Milestone 3 implementation is in progress. The API has a bounded PostgreSQL pool, database readiness, Auth0 RS256/JWKS validation, and atomic internal account provisioning at `/api/v1/me`. Decimal-safe money/currency rules and PostgreSQL migrations for users, external identities, categories, and transactions are implemented. Category/transaction routes and frontend features remain future work.
+Milestones 1, 2, and 3 are complete. The API has a bounded PostgreSQL pool, database readiness, Auth0 RS256/JWKS validation, and atomic internal account provisioning at `/api/v1/me`. Decimal-safe money/currency rules and PostgreSQL migrations for users, external identities, categories, and transactions are implemented. Category/transaction routes and frontend features remain future work.
 
 ## Product
 A public multi-user application for recording income and expenses, with user-owned transactions and categories. The MVP supports multiple currencies but keeps totals separate and does not convert.

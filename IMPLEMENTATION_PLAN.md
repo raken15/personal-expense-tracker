@@ -14,8 +14,8 @@ This plan is the agreed sequence for implementing the local MVP. Work one milest
 
 - **Milestone 1: complete.** Rust API and React/TypeScript/Vite skeletons are initialized with lockfiles. The API liveness route and frontend were started successfully; both projects built.
 - **Milestone 2: complete.** Added decimal-safe money and currency rules, a versioned ISO 4217 allow-list, PostgreSQL migrations, and domain/schema checks. Five domain tests and one PostgreSQL schema integration test passed. The schema uses unconstrained `NUMERIC` with explicit bounds and scale checks because a NUMERIC typmod rounds values before constraints can reject excess scale.
-- **Milestone 3: implementation in progress.** Added a bounded PostgreSQL runtime pool, distinct migration URL, conditional least-privilege grants, readiness endpoint, Auth0 RS256/JWKS token validation, and atomic internal identity provisioning at `/api/v1/me`. Local PostgreSQL roles/persistence restart and configured Auth0 acceptance checks remain to be completed.
-- **Next:** Finish Milestone 3 local PostgreSQL setup and acceptance checks using owner-provided administrator access and Auth0 tenant settings.
+- **Milestone 3: complete.** Added a bounded PostgreSQL runtime pool, separate migration URL and role grants, readiness endpoint, Auth0 RS256/JWKS token validation with bounded JWKS caching, and atomic internal identity provisioning at `/api/v1/me`. The owner created local PostgreSQL roles, confirmed persistent data after service restart, configured the Auth0 API, and received a successful live `/api/v1/me` response. Automated JWT validation, JWKS refresh/outage, identity mapping, concurrency, and PostgreSQL schema checks passed against the disposable test database.
+- **Next:** Begin Milestone 4a, implementing user-owned categories.
 - Start each milestone on a descriptively named branch and do its work there. If several branches are needed, work on them one at a time. Avoid pushing directly to `main` when the repository workflow allows.
 
 ## Milestone 1 — Create the runnable project skeleton
