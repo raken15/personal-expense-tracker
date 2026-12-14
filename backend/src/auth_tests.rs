@@ -110,10 +110,15 @@ struct MockJwks {
     document: Arc<RwLock<Value>>,
     status: Arc<AtomicU16>,
     requests: Arc<AtomicUsize>,
+    delay_ms: Arc<AtomicUsize>,
 }
 
 async fn serve_jwks(State(state): State<MockJwks>) -> (StatusCode, Json<Value>) {
     state.requests.fetch_add(1, Ordering::Relaxed);
+    let delay_ms = state.delay_ms.load(Ordering::Relaxed) as u64;
+    if delay_ms > 0 {
+        tokio::time::sleep(Duration::from_millis(delay_ms)).await;
+    }
     let status = StatusCode::from_u16(state.status.load(Ordering::Relaxed))
         .unwrap_or(StatusCode::INTERNAL_SERVER_ERROR);
     (status, Json(state.document.read().await.clone()))
@@ -124,6 +129,7 @@ async fn start_jwks_server(keys: Vec<Value>) -> (String, MockJwks, JoinHandle<()
         document: Arc::new(RwLock::new(json!({ "keys": keys }))),
         status: Arc::new(AtomicU16::new(StatusCode::OK.as_u16())),
         requests: Arc::new(AtomicUsize::new(0)),
+        delay_ms: Arc::new(AtomicUsize::new(0)),
     };
     let listener = TcpListener::bind("127.0.0.1:0")
         .await
@@ -212,6 +218,31 @@ async fn validates_rs256_and_rejects_invalid_claims_signature_and_algorithm() {
     ] {
         assert!(matches!(auth.verify(&token).await, Err(AuthError::Invalid)));
     }
+    assert_eq!(server.requests.load(Ordering::Relaxed), 1);
+    task.abort();
+}
+
+#[tokio::test]
+async fn concurrent_initial_verification_waits_for_one_jwks_fetch() {
+    let key = signing_key("current");
+    let (issuer, server, task) = start_jwks_server(vec![key.jwk.clone()]).await;
+    server.delay_ms.store(50, Ordering::Relaxed);
+    let auth = authenticator(issuer.clone());
+    let token = mint_rs256(
+        &key,
+        "current",
+        valid_claims(&issuer, "https://expense-api.example", "auth0|subject"),
+    );
+
+    let (first, second, third) = tokio::join!(
+        auth.verify(&token),
+        auth.verify(&token),
+        auth.verify(&token)
+    );
+
+    first.expect("first concurrent token accepted");
+    second.expect("second concurrent token accepted");
+    third.expect("third concurrent token accepted");
     assert_eq!(server.requests.load(Ordering::Relaxed), 1);
     task.abort();
 }

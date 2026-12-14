@@ -67,16 +67,6 @@ impl Authenticator {
             {
                 return Ok(key.clone());
             }
-            if cache
-                .refreshed_at
-                .is_some_and(|at| at.elapsed() < Duration::from_secs(30))
-            {
-                return Err(if cache.fetched_at.is_some() {
-                    AuthError::Invalid
-                } else {
-                    AuthError::Unavailable
-                });
-            }
         }
         let _guard = self.refresh_lock.lock().await;
         {
