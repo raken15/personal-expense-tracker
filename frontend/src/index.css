@@ -1,19 +1,5 @@
-:root {
-  font-family: system-ui, sans-serif;
-  color: #202124;
-  background: #f7f7f5;
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-}
-
-body {
-  margin: 0;
-  min-width: 320px;
-  min-height: 100vh;
-}
-
-main {
-  max-width: 48rem;
-  margin: 4rem auto;
-  padding: 0 1.5rem;
-}
+:root { background:#f8f9f7; }
+html { min-width:320px; min-height:100%; }
+body { margin:0; min-width:320px; min-height:100vh; }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible { outline:3px solid #a9cda9;outline-offset:2px; }
+::selection { background:#d8ead8;color:#244332; }
