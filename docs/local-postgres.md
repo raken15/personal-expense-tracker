@@ -25,7 +25,7 @@ cargo run --locked --bin migrate
 cargo run --locked --bin personal-expense-tracker-api
 ```
 
-The migration runner only accepts `MIGRATION_DATABASE_URL`. The API requires `DATABASE_URL`, uses a pool capped at eight connections, and listens on `127.0.0.1:3000` by default. Configure `AUTH0_ISSUER` and `AUTH0_AUDIENCE` together to enable Auth0 protected routes. Issuer must be the exact HTTPS issuer URL, including its trailing slash. These settings are tenant-specific and must not be committed.
+The migration runner only accepts `MIGRATION_DATABASE_URL`. The API requires `DATABASE_URL`, uses a pool capped at eight connections, and listens on `127.0.0.1:3000` by default. Configure `AUTH0_ISSUER` and `AUTH0_AUDIENCE` together to enable Auth0 protected routes. Issuer must be the exact HTTPS issuer URL, including its trailing slash. Set `API_ALLOWED_ORIGINS` to comma-separated local frontend origins; if unset, browser cross-origin requests are denied. Rate limits default to 120 requests/minute per IP and account and 30 writes/minute; override with `API_RATE_LIMIT_PER_MINUTE` and `API_WRITE_RATE_LIMIT_PER_MINUTE`. The limiter is process-local and trusts only the direct peer IP. Tenant-specific settings and secrets must not be committed.
 
 `GET /health/live` reports process liveness. `GET /health/ready` runs a database query and returns 503 when PostgreSQL cannot be reached. A local API can run without Auth0 configured for database development; `/api/v1/me` reports service unavailable until both Auth0 settings are supplied.
 

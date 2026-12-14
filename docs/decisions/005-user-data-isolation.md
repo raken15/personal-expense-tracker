@@ -10,4 +10,4 @@ Create an internal UUID user ID. Map external identities by exact (issuer, subje
 Email is optional profile data and not a JWT requirement. No automatic identity linking or cascading financial deletion. Account deletion/retention policy is required before public launch. Schema, indexes, lifecycle, and negative test criteria are in docs/data-model.md and docs/testing-security-operations.md.
 
 ## Implementation status
-Planned; isolation is not implemented.
+Implemented for internal identity mapping, account checks, database ownership constraints, and the current `/me` route. Category and transaction route-level owner scoping remains planned and must follow this decision.
