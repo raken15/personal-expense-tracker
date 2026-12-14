@@ -4,19 +4,13 @@ use std::{
     time::{Duration, Instant},
 };
 
-use axum::{
-    Json,
-    extract::State,
-    http::{HeaderMap, StatusCode, header::AUTHORIZATION},
-    response::IntoResponse,
-};
 use jsonwebtoken::{Algorithm, DecodingKey, Validation, decode, decode_header};
 use reqwest::Client;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::Value;
-use sqlx::{PgPool, Row};
 use tokio::sync::{Mutex, RwLock};
-use uuid::Uuid;
+
+use crate::account::VerifiedIdentity;
 
 const JWKS_TTL: Duration = Duration::from_secs(3600);
 const JWKS_MAX_BYTES: usize = 256 * 1024;
@@ -49,13 +43,6 @@ struct Claims {
     email: Option<String>,
 }
 
-#[derive(Serialize)]
-struct Me {
-    id: Uuid,
-    email: Option<String>,
-    status: &'static str,
-}
-
 impl Authenticator {
     pub fn new(issuer: String, audience: String) -> Result<Self, String> {
         let client = Client::builder()
@@ -75,10 +62,10 @@ impl Authenticator {
     async fn key(&self, kid: &str) -> Result<DecodingKey, AuthError> {
         {
             let cache = self.keys.read().await;
-            if cache.fetched_at.is_some_and(|at| at.elapsed() < JWKS_TTL) {
-                if let Some(key) = cache.keys.get(kid) {
-                    return Ok(key.clone());
-                }
+            if cache.fetched_at.is_some_and(|at| at.elapsed() < JWKS_TTL)
+                && let Some(key) = cache.keys.get(kid)
+            {
+                return Ok(key.clone());
             }
             if cache
                 .refreshed_at
@@ -94,10 +81,10 @@ impl Authenticator {
         let _guard = self.refresh_lock.lock().await;
         {
             let cache = self.keys.read().await;
-            if cache.fetched_at.is_some_and(|at| at.elapsed() < JWKS_TTL) {
-                if let Some(key) = cache.keys.get(kid) {
-                    return Ok(key.clone());
-                }
+            if cache.fetched_at.is_some_and(|at| at.elapsed() < JWKS_TTL)
+                && let Some(key) = cache.keys.get(kid)
+            {
+                return Ok(key.clone());
             }
             if cache
                 .refreshed_at
@@ -185,7 +172,7 @@ impl Authenticator {
         Ok(())
     }
 
-    async fn verify(&self, token: &str) -> Result<Claims, AuthError> {
+    pub async fn verify(&self, token: &str) -> Result<VerifiedIdentity, AuthError> {
         let header = decode_header(token).map_err(|_| AuthError::Invalid)?;
         if header.alg != Algorithm::RS256 {
             return Err(AuthError::Invalid);
@@ -201,119 +188,17 @@ impl Authenticator {
         if data.claims.sub.trim().is_empty() {
             return Err(AuthError::Invalid);
         }
-        Ok(data.claims)
+        Ok(VerifiedIdentity {
+            subject: data.claims.sub,
+            email: data.claims.email,
+        })
     }
-}
 
-pub async fn me(
-    State((pool, authenticator)): State<(PgPool, Option<Authenticator>)>,
-    headers: HeaderMap,
-) -> impl IntoResponse {
-    let Some(authenticator) = authenticator else {
-        return (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({"error":"authentication is not configured"})),
-        )
-            .into_response();
-    };
-    let Some(token) = headers
-        .get(AUTHORIZATION)
-        .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.strip_prefix("Bearer "))
-    else {
-        return (
-            StatusCode::UNAUTHORIZED,
-            Json(serde_json::json!({"error":"unauthorized"})),
-        )
-            .into_response();
-    };
-    let claims = match authenticator.verify(token).await {
-        Ok(claims) => claims,
-        Err(AuthError::Invalid) => {
-            return (
-                StatusCode::UNAUTHORIZED,
-                Json(serde_json::json!({"error":"unauthorized"})),
-            )
-                .into_response();
-        }
-        Err(AuthError::Unavailable) => {
-            return (
-                StatusCode::SERVICE_UNAVAILABLE,
-                Json(serde_json::json!({"error":"identity provider unavailable"})),
-            )
-                .into_response();
-        }
-    };
-    match resolve_user(&pool, &authenticator.issuer, &claims).await {
-        Ok(Some(user)) => (StatusCode::OK, Json(serde_json::json!(user))).into_response(),
-        Ok(None) => (
-            StatusCode::FORBIDDEN,
-            Json(serde_json::json!({"error":"account disabled"})),
-        )
-            .into_response(),
-        Err(_) => (
-            StatusCode::SERVICE_UNAVAILABLE,
-            Json(serde_json::json!({"error":"account service unavailable"})),
-        )
-            .into_response(),
+    pub fn issuer(&self) -> &str {
+        &self.issuer
     }
-}
-
-async fn resolve_user(
-    pool: &PgPool,
-    issuer: &str,
-    claims: &Claims,
-) -> Result<Option<Me>, sqlx::Error> {
-    let existing = sqlx::query("SELECT u.id, u.email_normalized, u.status FROM app_users u JOIN external_identities i ON i.user_id=u.id WHERE i.issuer=$1 AND i.subject=$2")
-        .bind(issuer).bind(&claims.sub).fetch_optional(pool).await?;
-    let row = if let Some(row) = existing {
-        row
-    } else {
-        let user_id = Uuid::new_v4();
-        let identity_id = Uuid::new_v4();
-        let email = claims
-            .email
-            .as_deref()
-            .map(|v| v.trim().to_lowercase())
-            .filter(|v| !v.is_empty());
-        let mut tx = pool.begin().await?;
-        let inserted_user = sqlx::query(
-            "INSERT INTO app_users (id, email_normalized) VALUES ($1, $2) ON CONFLICT (email_normalized) DO NOTHING RETURNING id",
-        )
-        .bind(user_id)
-        .bind(&email)
-        .fetch_optional(&mut *tx)
-        .await?;
-        if inserted_user.is_none() {
-            sqlx::query("INSERT INTO app_users (id) VALUES ($1)")
-                .bind(user_id)
-                .execute(&mut *tx)
-                .await?;
-        }
-        let created = sqlx::query("INSERT INTO external_identities (id,user_id,issuer,subject) VALUES ($1,$2,$3,$4) ON CONFLICT (issuer,subject) DO NOTHING RETURNING user_id")
-            .bind(identity_id).bind(user_id).bind(issuer).bind(&claims.sub).fetch_optional(&mut *tx).await?;
-        if created.is_some() {
-            tx.commit().await?;
-        } else {
-            tx.rollback().await?;
-            return Box::pin(resolve_user(pool, issuer, claims)).await;
-        }
-        sqlx::query("SELECT id, email_normalized, status FROM app_users WHERE id=$1")
-            .bind(user_id)
-            .fetch_one(pool)
-            .await?
-    };
-    let active: bool = row.try_get::<String, _>("status")? == "active";
-    if !active {
-        return Ok(None);
-    }
-    Ok(Some(Me {
-        id: row.try_get("id")?,
-        email: row.try_get("email_normalized")?,
-        status: "active",
-    }))
 }
 
 #[cfg(test)]
-#[path = "../tests/auth/auth_unit_tests.rs"]
+#[path = "auth_tests.rs"]
 mod tests;
