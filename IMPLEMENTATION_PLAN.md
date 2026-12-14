@@ -111,7 +111,7 @@ Separate token verification, account provisioning, and HTTP response handling. A
 
 ### 4a. Implement categories
 
-**Implementation status:** Category, transaction, and summary routes are implemented. PostgreSQL-backed acceptance verification remains pending. Transaction category names snapshot the category name at transaction create/update; later renames and soft deletes do not rewrite the snapshot.
+**Implementation status: complete.** Category, transaction, and summary routes are implemented and PostgreSQL-backed route acceptance checks pass. Transaction category names snapshot the category name at transaction create/update; later renames and soft deletes do not rewrite the snapshot.
 
 Add category listing, creation, update, and soft deletion, always scoped to the authenticated user.
 

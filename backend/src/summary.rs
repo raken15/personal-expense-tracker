@@ -29,7 +29,7 @@ pub async fn get(
     Query(query): Query<SummaryQuery>,
 ) -> Result<Json<Vec<CurrencyTotal>>, StatusCode> {
     let days = (query.to - query.from).num_days();
-    if days < 0 || days >= 366 {
+    if !(0..366).contains(&days) {
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let start = Utc.from_utc_datetime(

@@ -108,10 +108,10 @@ pub async fn delete(
 }
 
 fn map_write_error(error: sqlx::Error) -> StatusCode {
-    if let sqlx::Error::Database(database_error) = &error {
-        if database_error.code().as_deref() == Some("23505") {
-            return StatusCode::CONFLICT;
-        }
+    if let sqlx::Error::Database(database_error) = &error
+        && database_error.code().as_deref() == Some("23505")
+    {
+        return StatusCode::CONFLICT;
     }
     StatusCode::SERVICE_UNAVAILABLE
 }
