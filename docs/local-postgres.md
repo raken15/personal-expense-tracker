@@ -59,13 +59,10 @@ First create a separate test database owned by the migration role. Replace `YOUR
 psql -W -U YOUR_EXISTING_PG_USER -d postgres -c "CREATE DATABASE personal_expense_tracker_test OWNER expense_tracker_migrator;"
 ```
 
-Then, from `backend`, derive a temporary test URL from the migration URL in `.env` and run the test. This avoids typing the password into a PowerShell command:
+Then run the tests from `backend`:
 
 ```powershell
-$migrationUrl = (Get-Content .env | Where-Object { $_ -match '^MIGRATION_DATABASE_URL=' }) -replace '^MIGRATION_DATABASE_URL=', ''
-$env:DATABASE_URL = $migrationUrl -replace '/personal_expense_tracker$', '/personal_expense_tracker_test'
-cargo test
-Remove-Item Env:DATABASE_URL
+cargo test --locked
 ```
 
-The test reads `DATABASE_URL` and runs migrations itself, so the migration role must own the test database. The separate `MIGRATION_DATABASE_URL` setting is used by the manual migration command, not by this test. Removing the environment variable afterward restores the shell to its prior state.
+The tests load `backend/.env`, use `MIGRATION_DATABASE_URL` credentials, and explicitly connect to `personal_expense_tracker_test`; they do not use the runtime `DATABASE_URL`. The migration role must own the test database so the tests can apply migrations and clean up fixture rows. Cargo and IDE test runners can run the checks without a separate environment-variable command. The disposable test database must exist before running them.

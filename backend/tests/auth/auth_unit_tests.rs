@@ -15,12 +15,15 @@ use axum::{Json, Router, extract::State, http::StatusCode, routing::get};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
 use serde_json::{Value, json};
-use sqlx::{PgPool, postgres::PgPoolOptions};
+use sqlx::PgPool;
 use tokio::{net::TcpListener, sync::RwLock, task::JoinHandle};
 use uuid::Uuid;
 
 use super::{AuthError, Authenticator, Claims, resolve_user};
 use crate::MIGRATOR;
+
+#[path = "../support/test_database.rs"]
+mod test_database;
 
 struct SigningKey {
     private_der: Vec<u8>,
@@ -275,26 +278,6 @@ async fn reports_provider_unavailable_when_jwks_cannot_be_resolved() {
     task.abort();
 }
 
-async fn disposable_pool() -> Option<PgPool> {
-    let database_url = match std::env::var("DATABASE_URL") {
-        Ok(url) => url,
-        Err(_) => {
-            eprintln!("skipping Auth0 identity database checks: DATABASE_URL is not set");
-            return None;
-        }
-    };
-    let pool = PgPoolOptions::new()
-        .max_connections(8)
-        .connect(&database_url)
-        .await
-        .expect("connect to disposable PostgreSQL database");
-    MIGRATOR
-        .run(&pool)
-        .await
-        .expect("apply migrations to disposable database");
-    Some(pool)
-}
-
 async fn remove_test_identity(pool: &PgPool, issuer: &str, subject: &str) {
     let user_id: Option<Uuid> = sqlx::query_scalar(
         "SELECT user_id FROM external_identities WHERE issuer=$1 AND subject=$2",
@@ -321,9 +304,11 @@ async fn remove_test_identity(pool: &PgPool, issuer: &str, subject: &str) {
 
 #[tokio::test]
 async fn provisions_once_for_concurrent_logins_and_never_links_by_email() {
-    let Some(pool) = disposable_pool().await else {
-        return;
-    };
+    let pool = test_database::connect().await;
+    MIGRATOR
+        .run(&pool)
+        .await
+        .expect("apply test database migrations");
     let issuer = format!("https://identity-test-{}.", Uuid::new_v4());
     let concurrency_subject = format!("concurrent-{}", Uuid::new_v4());
     let claims = Claims {
