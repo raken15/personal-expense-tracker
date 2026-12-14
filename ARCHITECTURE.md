@@ -1,7 +1,7 @@
 # Personal Expense Tracker Architecture
 
 ## Status
-Milestones 1 and 2 are complete. The Rust API and React/TypeScript/Vite projects have locked dependencies; the API currently serves only a liveness route, and the frontend is a placeholder. Decimal-safe money/currency rules and PostgreSQL migrations for users, external identities, categories, and transactions are implemented. Authentication, product routes, and frontend features remain future milestones.
+Milestones 1, 2, and 3 are complete. The API has a bounded PostgreSQL pool, database readiness, Auth0 RS256/JWKS validation, and atomic internal account provisioning at `/api/v1/me`. Decimal-safe money/currency rules and PostgreSQL migrations for users, external identities, categories, and transactions are implemented. Category/transaction routes and frontend features remain future work.
 
 ## Product
 A public multi-user application for recording income and expenses, with user-owned transactions and categories. The MVP supports multiple currencies but keeps totals separate and does not convert.
@@ -10,7 +10,7 @@ A public multi-user application for recording income and expenses, with user-own
 A modular monolith: one Rust/Axum/Tokio API using SQLx and PostgreSQL, with a separate React/TypeScript/Vite frontend and Auth0 identity provider. Production requires HTTPS, secure configuration, privacy-safe logs, monitoring, and restorable backups. Hosting and CI vendor remain future choices.
 
 ## Boundaries and decisions
-Backend capabilities initially cover identity, categories, transactions, and reporting. Keep HTTP, application use cases, domain rules, and persistence distinct where useful. Auth0/JWKS validation stays behind an authentication boundary; domain code uses internal UUIDs.
+Backend capabilities initially cover identity, categories, transactions, and reporting. Keep HTTP, application use cases, domain rules, and persistence distinct where useful. Auth0/JWKS validation stays behind an authentication boundary; domain code uses internal UUIDs. Local configuration separates the runtime database URL from the migration URL; see docs/local-postgres.md.
 
 - Authentication: Auth0 Authorization Code + PKCE; in-memory browser token handling and bearer API access tokens. API validates issuer, audience, signature, expiry and required subject. Email verification is not required for MVP; email is optional profile data. See ADR 006 and docs/authentication.md.
 - Ownership: internal user IDs, owner-scoped queries, and composite foreign keys; PostgreSQL RLS is out of MVP. See ADR 005 and docs/data-model.md.

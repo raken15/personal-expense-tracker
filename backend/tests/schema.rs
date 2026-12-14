@@ -1,21 +1,13 @@
 use personal_expense_tracker_api::MIGRATOR;
 use rust_decimal::Decimal;
-use sqlx::postgres::PgPoolOptions;
 use uuid::Uuid;
 
-// Set DATABASE_URL to a disposable PostgreSQL database to run this integration check.
+#[path = "support/test_database.rs"]
+mod test_database;
+
 #[tokio::test]
 async fn migrations_enforce_identity_ownership_precision_and_soft_delete_rules() {
-    let Ok(database_url) = std::env::var("DATABASE_URL") else {
-        eprintln!("skipping PostgreSQL schema test: DATABASE_URL is not set");
-        return;
-    };
-
-    let pool = PgPoolOptions::new()
-        .max_connections(2)
-        .connect(&database_url)
-        .await
-        .expect("connect to disposable PostgreSQL database");
+    let pool = test_database::connect().await;
     MIGRATOR
         .run(&pool)
         .await
