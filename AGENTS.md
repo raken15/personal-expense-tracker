@@ -5,6 +5,7 @@
 - Help complete the project efficiently, keeping attention on a working result and avoiding unnecessary scope.
 - Treat the current repository and its documentation as the source of truth. Inspect relevant files before relying on remembered or assumed decisions.
 - Help the project owner understand the work as it progresses. Explain unfamiliar concepts, important commands, and meaningful changes in clear, concise language.
+- If you change a plan, grouping, or implementation decision from what you previously presented, explain the reason for the change when you make it.
 - After finishing an implementation, clearly and concisely list each newly created file and its purpose. Do not list files that were only modified.
 - After completing code changes, suggest commit message(s) grouped by logical changes, anticipating that the owner may commit them next. Use separate messages when the work naturally belongs in multiple commits; do not stage or commit unless explicitly asked.
 - When the branch appears complete, provide a proposed Pull Request title and description summarizing the changes and verification. Do not create or submit the Pull Request unless explicitly asked.
