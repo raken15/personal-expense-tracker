@@ -1,6 +1,6 @@
 # Personal Expense Tracker
 
-Public, multi-user application for tracking income and expenses with Rust and React. The API connects to PostgreSQL, checks database readiness, validates Auth0 access tokens, maps identities to internal accounts, and applies shared HTTP error, CORS, body-size, rate-limit, and request-logging policies. Category, transaction, and frontend product flows remain future milestones.
+Public, multi-user application for tracking income and expenses with Rust and React. The API connects to PostgreSQL, checks database readiness, validates Auth0 access tokens, maps identities to internal accounts, and applies shared HTTP error, CORS, body-size, rate-limit, and request-logging policies. Protected category, transaction, and currency-grouped summary routes are implemented; frontend product flows remain future work.
 
 ## MVP
 - Auth0 sign-in and API access tokens; the API validates identity and owns authorization.
@@ -23,4 +23,4 @@ See [local PostgreSQL setup](docs/local-postgres.md) for native Windows service,
 To run PostgreSQL integration checks, use a separate disposable database and set its URL as directed in the test instructions. Do not use the persistent product database for cleanup-capable checks.
 
 ## Status
-Milestones 1, 2, and 3 are complete. The API hardening foundation is also implemented: modular account/auth/API boundaries, consistent problem responses and request IDs, configured CORS, a 64 KiB JSON body limit, process-local IP/account rate limits, and privacy-safe JSON request logs. Category and transaction routes and frontend features remain future work. Docker and WSL are not required.
+Milestones 1 through 4 are implemented and the backend suite, including PostgreSQL-backed route acceptance checks, passes. The API hardening foundation includes modular account/auth/API boundaries, consistent problem responses and request IDs, configured CORS, a 64 KiB JSON body limit, process-local IP/account rate limits, and privacy-safe JSON request logs. Frontend features remain future work. Docker and WSL are not required.

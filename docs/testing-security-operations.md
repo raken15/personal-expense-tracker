@@ -1,12 +1,13 @@
 # Testing, Security, and Operations Acceptance
 
-These are implementation/release gates. Implemented checks cover money and currency domain rules, PostgreSQL schema constraints, JWT validation, JWKS refresh/outage behavior, concurrent identity provisioning, and account policy. API-boundary checks cover problem responses, request IDs, readiness errors, explicit CORS, body limits, and per-IP/per-account rate limiting. Category/transaction/report API, frontend product flows, production deployment, monitoring, backup/restore, and CI security automation remain future work.
+These are implementation/release gates. Implemented checks cover money and currency domain rules, PostgreSQL schema constraints, JWT validation, JWKS refresh/outage behavior, concurrent identity provisioning, account policy, and PostgreSQL-backed category/transaction/report routes. API-boundary checks cover problem responses, request IDs, readiness errors, explicit CORS, body limits, and per-IP/per-account rate limiting. Frontend product flows, production deployment, monitoring, backup/restore, and CI security automation remain future work.
 
 ## Tests
 - Domain unit: amount bounds/scale, ISO currencies, income/expense semantics, normalization, UTC date limits, summaries split by currency.
 - PostgreSQL integration: migrations from empty DB, unique identity/category constraints, composite tenant FK, soft deletion, precision checks, atomic writes.
+- Protected API integration: category normalization, duplicate names, owner-scoped reads and mutations, transaction validation and snapshots, cursor pagination, soft deletion, inclusive summary bounds, and per-currency isolation.
 - Account provisioning integration: public account service behavior against the disposable PostgreSQL database; shared connection setup is in `backend/tests/support`.
-- API: missing/invalid/expired/wrong issuer/audience token, claims, disabled account, provisioning, each route and error schema, malformed/oversized bodies, pagination, rate limiting.
+- API/auth boundary: missing/invalid/expired/wrong issuer/audience token, claims, disabled account, provisioning, authentication errors, malformed/oversized bodies, and rate limiting. Authenticated endpoint handlers are also exercised against PostgreSQL with owner-scoped fixture accounts.
 - Isolation: user A cannot list/read/update/delete/link/summarize/infer user B records via guessed IDs; verify API and database constraints.
 - Frontend contract: OpenAPI behavior, decimal strings end-to-end.
 - Auth adapter: JWKS cache, unknown kid refresh, rotation, outage; fail closed with bounded timeout/cache.

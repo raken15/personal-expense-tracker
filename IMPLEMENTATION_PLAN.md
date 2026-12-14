@@ -111,6 +111,8 @@ Separate token verification, account provisioning, and HTTP response handling. A
 
 ### 4a. Implement categories
 
+**Implementation status: complete.** Category, transaction, and summary routes are implemented and PostgreSQL-backed route acceptance checks pass. Transaction category names snapshot the category name at transaction create/update; later renames and soft deletes do not rewrite the snapshot.
+
 Add category listing, creation, update, and soft deletion, always scoped to the authenticated user.
 
 **Verify / done:** Checks cover validation, duplicate names, ownership, and missing or other-user records.
@@ -119,7 +121,7 @@ Add category listing, creation, update, and soft deletion, always scoped to the 
 
 Add transaction creation, listing, retrieval, update, and soft deletion, including cursor pagination and checks that an assigned category is both caller-owned and active.
 
-Before implementation, decide and document how a transaction's category-name snapshot behaves when its category is renamed or soft-deleted. On transaction create/update, write the category ID and corresponding snapshot atomically according to that rule.
+Decision: a transaction keeps the category name captured at transaction create/update; later category renames and soft deletes do not rewrite it. On transaction create/update, the category ID and corresponding snapshot are written atomically.
 
 **Learn:** Every query derives the owner from the authenticated identity. The client never chooses or supplies its owner ID. Missing and other-user records return the same 404 response.
 

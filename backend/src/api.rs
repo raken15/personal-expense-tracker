@@ -18,9 +18,11 @@ use uuid::Uuid;
 use crate::{
     account::{self, Account},
     auth::{AuthError, Authenticator},
+    category,
     config::Config,
     problem::{self, REQUEST_ID_HEADER},
     rate_limit::RateLimiter,
+    summary, transaction,
 };
 
 const BODY_LIMIT_BYTES: usize = 64 * 1024;
@@ -44,6 +46,10 @@ impl AppState {
             write_limit_per_minute: config.write_limit_per_minute,
         }
     }
+
+    pub(crate) fn pool(&self) -> &sqlx::PgPool {
+        &self.pool
+    }
 }
 
 pub fn router(state: AppState, allowed_origins: Vec<HeaderValue>) -> Router {
@@ -61,6 +67,22 @@ pub fn router(state: AppState, allowed_origins: Vec<HeaderValue>) -> Router {
 
     let api = Router::new()
         .route("/me", get(me))
+        .route("/categories", get(category::list).post(category::create))
+        .route(
+            "/categories/{id}",
+            axum::routing::patch(category::update).delete(category::delete),
+        )
+        .route(
+            "/transactions",
+            get(transaction::list).post(transaction::create),
+        )
+        .route(
+            "/transactions/{id}",
+            get(transaction::get)
+                .patch(transaction::update)
+                .delete(transaction::delete),
+        )
+        .route("/reports/summary", get(summary::get))
         .route_layer(middleware::from_fn_with_state(state.clone(), authenticate));
 
     #[cfg(test)]
