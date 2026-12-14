@@ -15,6 +15,7 @@ This plan is the agreed sequence for implementing the local MVP. Work one milest
 - **Milestone 1: complete.** Rust API and React/TypeScript/Vite skeletons are initialized with lockfiles. The API liveness route and frontend were started successfully; both projects built.
 - **Milestone 2: complete.** Added decimal-safe money and currency rules, a versioned ISO 4217 allow-list, PostgreSQL migrations, and domain/schema checks. Five domain tests and one PostgreSQL schema integration test passed. The schema uses unconstrained `NUMERIC` with explicit bounds and scale checks because a NUMERIC typmod rounds values before constraints can reject excess scale.
 - **Milestone 3: complete.** Added a bounded PostgreSQL runtime pool, separate migration URL and role grants, readiness endpoint, Auth0 RS256/JWKS token validation with bounded JWKS caching, and atomic internal identity provisioning at `/api/v1/me`. The owner created local PostgreSQL roles, confirmed persistent data after service restart, configured the Auth0 API, and received a successful live `/api/v1/me` response. Automated JWT validation, JWKS refresh/outage, identity mapping, concurrency, and PostgreSQL schema checks passed against the disposable test database.
+- **Milestone 3d: complete.** Separated account provisioning from Auth0 token verification and HTTP routing; added shared problem responses, request IDs, explicit CORS, a 64 KiB JSON request limit, configurable process-local IP/account rate limits, and privacy-safe JSON request logs. Corrected ADR and project status text, API/OpenAPI contract paths and errors, and separated PostgreSQL account/schema integration tests from unit tests that need private module access. Verification: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (17 unit tests and two PostgreSQL integration tests), frontend build/lint, and Redocly OpenAPI lint passed. Redocly reports only the optional missing license metadata recommendation.
 - **Next:** Begin Milestone 4a, implementing user-owned categories.
 - Start each milestone on a descriptively named branch and do its work there. If several branches are needed, work on them one at a time. Avoid pushing directly to `main` when the repository workflow allows.
 
@@ -100,6 +101,12 @@ Add the protected `GET /api/v1/me` endpoint to return the caller's internal acco
 
 **Dependencies / risks:** Live sign-in requires an Auth0 tenant and API audience. Record how to obtain and configure the issuer/domain, audience, callback URL, logout URL, and frontend origin for local development. The owner supplies tenant-specific values; keep secrets and tenant settings out of source control.
 
+### 3d. Harden the shared API boundary and architecture (complete)
+
+Separate token verification, account provisioning, and HTTP response handling. Add the shared problem response and request ID contract, explicit CORS configuration, 64 KiB JSON request limit, configurable in-process IP/account limits, and privacy-safe structured request logs. Reconcile status and API documentation with the implementation; keep private domain unit tests beside the code and group auth/account test files by responsibility.
+
+**Verify / done:** Regression coverage checks response schemas, request IDs, readiness errors, CORS allow/deny and preflight, body-size boundaries, IP/account rate limits, `Retry-After`, and existing auth/account/schema behavior. Run backend format, Clippy, and tests against the disposable database; frontend build/lint; and OpenAPI lint. The in-process limiter is single-process only and trusts direct peer IP addresses, not forwarded headers.
+
 ## Milestone 4 — Build the protected API
 
 ### 4a. Implement categories
@@ -164,9 +171,9 @@ Show date-filtered totals with each currency listed separately.
 
 ## Milestone 6 — Complete acceptance checks and update documentation
 
-### 6a. Add the operational baseline
+### 6a. Complete the remaining operational baseline
 
-Finalize per-environment CORS and typed startup configuration. Add request limits, privacy-safe structured logs, rate limits, and operational health behavior as documented. Bound database pool size and query timeouts. Keep basic database connection and readiness support from Milestone 3 so database-backed features can run earlier.
+The shared API CORS, request-size, rate-limit, request-ID, structured-log, liveness, and readiness behavior is implemented in Milestone 3d. Complete deployment-specific production configuration, query timeouts, monitoring/alerts, backup and restore procedures, and CI dependency/secret checks when deployment is in scope. Keep the local implementation provider-neutral.
 
 **Learn:** Liveness checks whether the process is running; readiness checks whether it can serve requests with required dependencies available.
 

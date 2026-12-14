@@ -16,4 +16,4 @@ JWKS keys are cached for a bounded interval; unknown kid triggers one rate-limit
 Managed authentication avoids password infrastructure but requires correct token validation, key operations, deployment configuration, and independent application authorization. Auth0 tenant/domain, API audience, callback/logout URLs are per-environment configuration. Exact maintained SDK/crate choices and resolved versions are selected at project initialization and committed in lockfiles.
 
 ## Implementation status
-Planned; no application auth code exists.
+Implemented for Auth0 RS256/JWKS verification, exact issuer-subject mapping, account provisioning, and `/api/v1/me`. Browser SDK integration remains planned with the frontend milestone.

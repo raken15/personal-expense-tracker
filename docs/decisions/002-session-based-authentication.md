@@ -17,4 +17,4 @@ Use Auth0 for MVP authentication and validate API access tokens in the Rust/Axum
 
 ## Implementation status
 
-The historical session design and the current Auth0 design are planned; neither is implemented.
+The historical session design was not implemented. The current Auth0 API validation and internal identity provisioning are implemented; browser SDK integration remains planned.

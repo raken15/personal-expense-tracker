@@ -13,4 +13,4 @@ Build one deployable backend as a modular monolith using Rust, Axum, Tokio, SQLx
 The system has a simple deployment and operational shape while retaining internal boundaries that can be maintained as it grows. Modules share one process and database, so boundaries must be respected in code. Microservices and their operational costs are not part of the MVP.
 
 ## Implementation status
-Planned; no backend implementation exists yet.
+Implemented as one Rust/Axum API with separate configuration, authentication, account, API, rate-limit, and domain modules. Routes for categories, transactions, and reports remain planned.

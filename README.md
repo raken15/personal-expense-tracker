@@ -1,6 +1,6 @@
 # Personal Expense Tracker
 
-Public, multi-user application for tracking income and expenses with Rust and React. The API now connects to PostgreSQL, checks database readiness, validates Auth0 access tokens, and maps identities to internal accounts. Category, transaction, and frontend product flows remain future milestones.
+Public, multi-user application for tracking income and expenses with Rust and React. The API connects to PostgreSQL, checks database readiness, validates Auth0 access tokens, maps identities to internal accounts, and applies shared HTTP error, CORS, body-size, rate-limit, and request-logging policies. Category, transaction, and frontend product flows remain future milestones.
 
 ## MVP
 - Auth0 sign-in and API access tokens; the API validates identity and owns authorization.
@@ -12,7 +12,7 @@ Public, multi-user application for tracking income and expenses with Rust and Re
 The planned MVP stack is Rust, Axum, Tokio, SQLx, PostgreSQL, React, TypeScript, Vite, and Auth0. The initialized API currently uses Axum and Tokio; the frontend uses React, TypeScript, and Vite. ADR 006 records the current authentication choice. ADR 002 is historical and superseded. Rust and npm dependency lockfiles are checked in.
 
 ## Run locally
-Copy `backend/.env.example` to `backend/.env`, fill in the runtime database URL, and configure Auth0 values when available. Start the API from `backend` with `cargo run --locked --bin personal-expense-tracker-api` (http://127.0.0.1:3000/health/live). Start the frontend in another terminal with `cd frontend; npm ci; npm run dev` (Vite prints its local URL). The frontend requires Node.js 24 or newer.
+Copy `backend/.env.example` to `backend/.env`, fill in the runtime database URL, and configure Auth0 values when available. The example allows the default Vite origins; adjust `API_ALLOWED_ORIGINS` if Vite selects another port. Start the API from `backend` with `cargo run --locked --bin personal-expense-tracker-api` (http://127.0.0.1:3000/health/live). Start the frontend in another terminal with `cd frontend; npm ci; npm run dev` (Vite prints its local URL). The frontend requires Node.js 24 or newer.
 
 ## Documentation
 Start with [architecture](ARCHITECTURE.md). Detailed contracts: [authentication](docs/authentication.md), [API](docs/api-contract.md), [OpenAPI 3.1 schema](docs/openapi.yaml), [data model](docs/data-model.md), [testing/security/operations](docs/testing-security-operations.md), and [dependency policy](docs/dependency-policy.md). Decision records are in [docs/decisions](docs/decisions/).
@@ -23,4 +23,4 @@ See [local PostgreSQL setup](docs/local-postgres.md) for native Windows service,
 To run PostgreSQL integration checks, use a separate disposable database and set its URL as directed in the test instructions. Do not use the persistent product database for cleanup-capable checks.
 
 ## Status
-Milestones 1, 2, and 3 are complete. Milestone 3 added persistent PostgreSQL configuration with separate runtime and migration roles, database readiness, Auth0 RS256/JWKS token validation, and atomic identity provisioning at `/api/v1/me`. PostgreSQL persistence and a live Auth0 token request were verified locally; automated auth and schema checks pass against the disposable test database. Category and transaction routes and frontend features remain future work. Docker and WSL are not required.
+Milestones 1, 2, and 3 are complete. The API hardening foundation is also implemented: modular account/auth/API boundaries, consistent problem responses and request IDs, configured CORS, a 64 KiB JSON body limit, process-local IP/account rate limits, and privacy-safe JSON request logs. Category and transaction routes and frontend features remain future work. Docker and WSL are not required.
