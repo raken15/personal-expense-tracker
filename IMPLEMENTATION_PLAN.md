@@ -1,6 +1,6 @@
 # Personal Expense Tracker MVP Implementation Plan
 
-This plan is the agreed sequence for implementing the local MVP. Work one milestone at a time, using small explained steps. At milestone boundaries, summarize what works and pause when that helps the project owner review or ask questions.
+This document records the local MVP implementation sequence and current project status. Work one milestone at a time, using small, reviewable steps. For the user-facing project overview, start with the [README](README.md).
 
 ## Source of truth and decision-making
 
@@ -12,14 +12,13 @@ This plan is the agreed sequence for implementing the local MVP. Work one milest
 
 ## Current progress
 
-- **Milestone 1: complete.** Rust API and React/TypeScript/Vite skeletons are initialized with lockfiles. The API liveness route and frontend were started successfully; both projects built.
-- **Milestone 2: complete.** Added decimal-safe money and currency rules, a versioned ISO 4217 allow-list, PostgreSQL migrations, and domain/schema checks. Five domain tests and one PostgreSQL schema integration test passed. The schema uses unconstrained `NUMERIC` with explicit bounds and scale checks because a NUMERIC typmod rounds values before constraints can reject excess scale.
-- **Milestone 3: complete.** Added a bounded PostgreSQL runtime pool, separate migration URL and role grants, readiness endpoint, Auth0 RS256/JWKS token validation with bounded JWKS caching, and atomic internal identity provisioning at `/api/v1/me`. The owner created local PostgreSQL roles, confirmed persistent data after service restart, configured the Auth0 API, and received a successful live `/api/v1/me` response. Automated JWT validation, JWKS refresh/outage, identity mapping, concurrency, and PostgreSQL schema checks passed against the disposable test database.
-- **Milestone 3d: complete.** Separated account provisioning from Auth0 token verification and HTTP routing; added shared problem responses, request IDs, explicit CORS, a 64 KiB JSON request limit, configurable process-local IP/account rate limits, and privacy-safe JSON request logs. Corrected ADR and project status text, API/OpenAPI contract paths and errors, and separated PostgreSQL account/schema integration tests from unit tests that need private module access. Verification: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (17 unit tests and two PostgreSQL integration tests), frontend build/lint, and Redocly OpenAPI lint passed. Redocly reports only the optional missing license metadata recommendation.
-- **Milestone 4:** complete. Categories, transactions, and currency-separated summaries are implemented and backend route acceptance checks pass.
-- **Milestone 5:** frontend implementation complete; frontend build and lint pass. Live browser acceptance with configured Auth0 and the persistent PostgreSQL database remains for Milestone 6.
-- **Milestone 6:** complete (acceptance results documented). Live acceptance on 2026-12-15 verified sign-in/out, category and transaction flows, currency-separated summaries, and invalid amount/currency handling. A summary error-visibility gap found during the reversed-date-range check was fixed and rechecked. The transaction API now returns an owner-scoped active total, and the UI shows the row range with Older on the left and Newer on the right. The owner reported successful pagination across 2 pages with 25 transactions at the normal page size of 20, and correct recovery after deleting both the top and bottom rows on page 2. Browser controls prevented invalid date/time components from being entered; this confirms client-side validation, not API validation. An earlier check with 8 transactions across 3 pages at a temporary page size of 3 was also owner-accepted. The owner confirmed cleanup of the previously noted temporary pagination transactions completed successfully; no account data was accessed or changed for this documentation update. See [live acceptance results](docs/acceptance-results.md).
-- **Next:** Begin Milestone 7 preparation, keeping it provider-neutral and preparation-only.
+- **Project foundation:** Complete. The Rust API and React/TypeScript/Vite frontend are initialized and build.
+- **Financial model and persistence:** Complete. Decimal-safe amounts, supported currencies, PostgreSQL migrations, and tenant-safe constraints are implemented.
+- **Authentication and API:** Complete. Auth0 token validation, account provisioning, protected routes, and shared API boundary controls are implemented.
+- **Product workflows:** Complete. Category and transaction management, cursor pagination, and currency-separated summaries are implemented.
+- **Live acceptance:** Complete. Sign-in and core user flows were checked with Auth0 and PostgreSQL; see [acceptance results](docs/acceptance-results.md).
+- **Production operations:** Not complete. Deployment configuration, monitoring, backup and restore, CI security checks, and data-retention policies remain future work.
+- **Next focus:** Improve project presentation, beginning with the README and product showcase.
 - Start each milestone on a descriptively named branch and do its work there. If several branches are needed, work on them one at a time. Avoid pushing directly to `main` when the repository workflow allows.
 
 ## Milestone 1 — Create the runnable project skeleton
@@ -146,7 +145,7 @@ Add inclusive UTC date-range summaries, grouped by currency.
 
 ## Milestone 5 — Connect the frontend
 
-**Implementation status: complete.** The frontend uses Auth0's React SDK with memory-only token caching, requests the configured API audience, and provides overview, category, and transaction screens. Live end-to-end acceptance still requires the owner's Auth0 tenant and persistent database and is tracked in Milestone 6.
+**Implementation status: complete.** The frontend uses Auth0's React SDK with memory-only token caching, requests the configured API audience, and provides overview, category, and transaction screens. Live end-to-end acceptance with the configured Auth0 tenant and persistent database is documented in Milestone 6.
 
 ### 5a. Add sign-in and API connection
 
@@ -191,22 +190,6 @@ Run the local stack using the persistent PostgreSQL setup and the documented Aut
 **Verify / done:** Full-stack acceptance results, prerequisites, automated checks, and manual checks are documented accurately. Any untested scenarios are explicitly identified rather than reported as passing.
 
 **Public-launch requirements:** HTTPS, managed secrets, monitoring, tested backups, and a defined data export/deletion/retention policy remain necessary before public launch.
-
-## Milestone 7 — Prepare for deployment readiness
-
-**Scope: preparation only.** This milestone prepares the project for a future deployment decision. Do not deploy the application, provision cloud resources, change production settings, or select hosting/CI providers without the owner's decision. Keep the plan provider-neutral.
-
-### 7a. Map deployment decisions and prerequisites
-
-Document the open choices and constraints for application hosting, managed PostgreSQL, CI, domain and HTTPS, Auth0 production origins/callbacks, and secret management. Compare candidate approaches and their tradeoffs without making provider selections on the owner's behalf.
-
-### 7b. Create a deployment-readiness checklist
-
-Prepare a checklist covering production configuration and query timeouts, HTTPS and managed secrets, CORS and Auth0 production settings, privacy-safe monitoring and alerts, database backup and restore rehearsal, CI dependency and secret scanning, release/rollback preparation, and the data export/deletion/retention policy. Identify prerequisites and decisions that require owner input.
-
-**Deliverable:** A reviewed, provider-neutral deployment-readiness document and an updated implementation plan describing unresolved decisions. No production deployment or cloud resource changes are included.
-
-**Verify / done:** Readiness requirements, open decisions, and owner-dependent prerequisites are documented clearly enough to plan a later implementation/deployment milestone.
 
 ## Working approach
 
