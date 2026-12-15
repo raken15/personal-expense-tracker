@@ -1,6 +1,6 @@
 # Live Acceptance Results
 
-**Status:** In progress  
+**Status:** Closed with explicitly deferred live checks
 **Date:** 2026-12-15
 
 ## Prerequisites and startup
@@ -41,14 +41,15 @@ Checks performed during this continuation:
 | Reversed summary date range (`2026-12-16` through `2026-12-15`) | Initially, clicking Update showed no message. After adding error handling for summary requests, it showed `Unprocessable Entity`; the existing summary remained visible. |
 | Sign out and sign back in | Sign-out returned to the welcome/sign-in screen; signing in again succeeded and the overview loaded. |
 | First-page transaction range and controls | The Transactions screen showed `Showing 1–2 of 2 transactions`. After the arrow-label correction, the owner confirmed `← Older` on the left and `Newer →` on the right. |
-| Pagination navigation with temporary page size 3 | Owner reported successful navigation across 3 pages with 8 transactions. The normal 20-row page size was restored after the check; exact range labels and temporary-record cleanup were not confirmed. |
-| Invalid transaction datetime input | Not tested. |
+| Pagination navigation with temporary page size 3 | Owner accepted pagination based on successful navigation across 3 pages with 8 transactions. The normal 20-row page size was restored after the check. This does not verify pagination with more than 20 transactions at the normal page size. |
+| Invalid transaction datetime input | Deferred; not tested. |
 
-## Remaining acceptance
+## Deferred / not tested
 
-- Manually verify pagination with the normal 20-row page size and more than 20 transactions; the reported three-page check used a temporary page size of 3.
-- Verify recovery after deleting the last row on a later page.
-- Confirm cleanup of temporary transactions. Five `TEMP PAGINATION` transactions had been created before the owner continued the test; cleanup status is unknown.
-- Exercise invalid transaction datetime input.
-- Complete any remaining manual checks in [testing, security, and operations acceptance](./testing-security-operations.md).
-- Production deployment, monitoring/alerts, backup and restore, and CI security automation remain outside this local acceptance run.
+- Pagination with more than 20 transactions at the normal page size of 20.
+- Recovery after deleting the last row on a later page.
+- Invalid transaction datetime input.
+
+The owner deferred further live acceptance checks. Five `TEMP PAGINATION` transactions were previously noted; their cleanup status remains unknown. No account data was accessed or changed for this close-out.
+
+Complete any additional release checks when next planned in [testing, security, and operations acceptance](./testing-security-operations.md). Production deployment, monitoring/alerts, backup and restore, and CI security automation remain outside this local acceptance close-out.
