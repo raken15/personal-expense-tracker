@@ -94,7 +94,8 @@ function Dashboard({ audience }: { audience: string }) {
   }, [api])
   const loadTotals = useCallback(async () => {
     const params = new URLSearchParams({ from, to })
-    setTotals(await api<CurrencyTotal[]>(`/reports/summary?${params}`))
+    try { setTotals(await api<CurrencyTotal[]>(`/reports/summary?${params}`)) }
+    catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not load summary.') }
   }, [api, from, to])
   const refresh = useCallback(async () => {
     setBusy(true); setNotice('')
