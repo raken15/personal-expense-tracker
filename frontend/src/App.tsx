@@ -6,12 +6,13 @@ type Transaction = {
   id: string; kind: 'income' | 'expense'; amount: string; currency: string
   occurred_at: string; category_id: string | null; category_name: string | null; description: string | null
 }
-type TransactionPage = { items: Transaction[]; next_cursor: string | null }
+type TransactionPage = { items: Transaction[]; next_cursor: string | null; total_count: number }
 type CurrencyTotal = { currency: string; income: string; expenses: string; net: string }
 type Section = 'overview' | 'transactions' | 'categories'
 type Draft = { kind: 'expense' | 'income'; amount: string; currency: string; occurred_at: string; category_id: string; description: string }
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+const TRANSACTION_PAGE_SIZE = 20
 const REAUTH_MESSAGE = 'Your sign-in session needs attention. Sign in again to continue.'
 const formatLocalDateTime = (date: Date) => {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
@@ -52,6 +53,7 @@ function Dashboard({ audience }: { audience: string }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [totalTransactionCount, setTotalTransactionCount] = useState(0)
   const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([null])
   const [totals, setTotals] = useState<CurrencyTotal[]>([])
   const [from, setFrom] = useState(INITIAL_MONTH)
@@ -87,25 +89,34 @@ function Dashboard({ audience }: { audience: string }) {
 
   const loadCategories = useCallback(async () => setCategories(await api<Category[]>('/categories')), [api])
   const loadTransactions = useCallback(async (cursor: string | null = null) => {
-    const params = new URLSearchParams({ limit: '20' })
+    const params = new URLSearchParams({ limit: String(TRANSACTION_PAGE_SIZE) })
     if (cursor) params.set('cursor', cursor)
     const page = await api<TransactionPage>(`/transactions?${params}`)
-    setTransactions(page.items); setNextCursor(page.next_cursor)
+    setTransactions(page.items); setNextCursor(page.next_cursor); setTotalTransactionCount(page.total_count)
   }, [api])
   const loadTotals = useCallback(async () => {
     const params = new URLSearchParams({ from, to })
-    setTotals(await api<CurrencyTotal[]>(`/reports/summary?${params}`))
+    try { setTotals(await api<CurrencyTotal[]>(`/reports/summary?${params}`)) }
+    catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not load summary.') }
   }, [api, from, to])
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (history: (string | null)[] = cursorHistory) => {
     setBusy(true); setNotice('')
-    try { await Promise.all([loadCategories(), loadTransactions(cursorHistory.at(-1) ?? null), loadTotals()]) }
+    try { await Promise.all([loadCategories(), loadTransactions(history.at(-1) ?? null), loadTotals()]) }
     catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not load your data.') }
     finally { setBusy(false) }
   }, [cursorHistory, loadCategories, loadTransactions, loadTotals])
 
-  useEffect(() => { if (isAuthenticated) void Promise.resolve().then(refresh) }, [isAuthenticated, refresh])
+  useEffect(() => { if (isAuthenticated) void Promise.resolve().then(() => refresh()) }, [isAuthenticated, refresh])
 
   const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions])
+  const transactionRangeStart = (cursorHistory.length - 1) * TRANSACTION_PAGE_SIZE + 1
+  const transactionRangeEnd = Math.min(transactionRangeStart + transactions.length - 1, totalTransactionCount)
+  const transactionRangeLabel = totalTransactionCount === 0
+    ? 'No transactions'
+    : transactions.length === 0
+      ? `No transactions on this page · ${totalTransactionCount} total`
+      : `Showing ${transactionRangeStart}–${transactionRangeEnd} of ${totalTransactionCount} transaction${totalTransactionCount === 1 ? '' : 's'}`
+
   async function submitCategory(event: FormEvent) {
     event.preventDefault(); setBusy(true); setNotice('')
     try {
@@ -130,7 +141,13 @@ function Dashboard({ audience }: { audience: string }) {
   }
   async function removeTransaction(id: string) {
     if (!window.confirm('Delete this transaction?')) return
-    try { await api(`/transactions/${id}`, { method: 'DELETE' }); await refresh() }
+    const moveBack = cursorHistory.length > 1 && transactions.length === 1
+    const history = moveBack ? cursorHistory.slice(0, -1) : cursorHistory
+    try {
+      await api(`/transactions/${id}`, { method: 'DELETE' })
+      if (moveBack) setCursorHistory(history)
+      await refresh(history)
+    }
     catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not delete transaction.') }
   }
   function editTransaction(item: Transaction) {
@@ -145,19 +162,38 @@ function Dashboard({ audience }: { audience: string }) {
   if (!isAuthenticated) return <main className="welcome"><div className="welcome-copy"><span className="eyebrow">A CALMER WAY TO TRACK YOUR MONEY</span><h1>Know where your<br /><em>money goes.</em></h1><p>One simple place for the spending, income, and small choices that add up.</p><button className="primary" onClick={() => loginWithRedirect()}>Sign in to your account <span>→</span></button><small>Private to you. Your financial data stays yours.</small></div><div className="welcome-art"><div className="orbit orbit-one" /><div className="orbit orbit-two" /><div className="coin coin-a">↗</div><div className="coin coin-b">−</div><div className="mini-card"><span>THIS MONTH</span><strong>$2,840<span>.50</span></strong><div className="sparkline">⌁⌁⌁⌁⌁⌁</div><small>Looking good so far</small></div><div className="float-dot" /></div></main>
 
   return <div className="app-shell">
-    <aside className="sidebar"><a className="brand" href="#overview" onClick={() => setSection('overview')}><span className="brand-mark">p</span><span>pennywise<small>YOUR MONEY, IN FOCUS</small></span></a><div className="side-label">WORKSPACE</div><nav>{(['overview', 'transactions', 'categories'] as Section[]).map(item => <button key={item} className={section === item ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item)}><span className="nav-icon">{item === 'overview' ? '◫' : item === 'transactions' ? '↕' : '◈'}</span>{item[0].toUpperCase() + item.slice(1)}</button>)}</nav><div className="sidebar-bottom"><div className="privacy-note"><span>✳</span><p><b>Your data is yours.</b><br />Private and secure by design.</p></div><button className="profile" onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}><span className="avatar">{user?.name?.[0]?.toUpperCase() ?? 'Y'}</span><span className="profile-name">{user?.name ?? user?.email ?? 'My account'}<small>Sign out</small></span><span className="more">⋯</span></button></div></aside>
+    <aside className="sidebar">
+      <a className="brand" href="#overview" onClick={() => setSection('overview')}>
+        <span className="brand-name">Personal Expense<br />Tracker<small>YOUR MONEY, IN FOCUS</small></span>
+      </a>
+      <div className="side-label">WORKSPACE</div>
+      <nav>{(['overview', 'transactions', 'categories'] as Section[]).map(item => <button key={item} className={section === item ? 'nav-item active' : 'nav-item'} onClick={() => setSection(item)}><span className="nav-icon">{item === 'overview' ? '◫' : item === 'transactions' ? '↕' : '◈'}</span>{item[0].toUpperCase() + item.slice(1)}</button>)}</nav>
+      <div className="sidebar-bottom">
+        <div className="privacy-note"><span>✳</span><p><b>Your data is yours.</b><br />Private and secure by design.</p></div>
+        <button className="profile" onClick={() => logout({ logoutParams: { returnTo: window.location.origin } })}><span className="avatar">{user?.name?.[0]?.toUpperCase() ?? 'Y'}</span><span className="profile-name">{user?.name ?? user?.email ?? 'My account'}<small>Sign out</small></span><span className="more">⋯</span></button>
+      </div>
+    </aside>
     <main className="main-content"><header className="topbar"><div><span className="breadcrumb">Personal finance</span><span className="crumb-sep">/</span><b>{section}</b></div><div className="top-actions"><span className="status-dot" />Private workspace <span className="top-divider" /><span className="today">{INITIAL_DATE.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}</span></div></header>
       <section className="page-content"><div className="page-heading"><div><span className="eyebrow">YOUR FINANCIAL SNAPSHOT</span><h1>{section === 'overview' ? 'Good to see you.' : section === 'transactions' ? 'Transactions' : 'Your categories'}</h1><p>{section === 'overview' ? 'Here’s how things are looking.' : section === 'transactions' ? 'Every little detail, all in one place.' : 'Organize spending the way that makes sense to you.'}</p></div>{section === 'overview' && <button className="primary small-primary" onClick={() => { setEditingTransaction(null); setDraft(initialDraft()); setSection('transactions') }}>＋ New transaction</button>}</div>
         {notice && <div className="notice" role="alert"><span>!</span>{notice}{notice === REAUTH_MESSAGE && <button className="reauth-button" onClick={() => void loginWithRedirect()}>Sign in again</button>}<button className="dismiss-button" onClick={() => setNotice('')} aria-label="Dismiss">×</button></div>}
         {busy && <div className="loading-line">Updating your workspace…</div>}
         {section === 'overview' && <>
           <div className="range-control"><span>SUMMARY PERIOD</span><label>From <input type="date" value={from} onChange={e => setFrom(e.target.value)} /></label><label>To <input type="date" value={to} onChange={e => setTo(e.target.value)} /></label><button onClick={() => void loadTotals()}>Update</button></div>
-          <div className="summary-grid">{totals.length ? totals.map(total => <article className="summary-card" key={total.currency}><div className="card-top"><span className="currency-badge">{total.currency.slice(0, 1)}</span><span className="currency-code">{total.currency}</span><span className="card-menu">•••</span></div><div className="metric-label">Net balance</div><strong className={total.net.startsWith('-') ? 'metric negative' : 'metric'}>{total.currency} {total.net}</strong><div className="metric-foot"><span className="income-text">↗ {total.income}</span><span className="expense-text">↘ {total.expenses}</span></div><div className="card-accent" /></article>) : <div className="empty-card"><span>◌</span><b>No activity in this date range</b><p>Create a transaction to see your currency totals here.</p></div>}<button className="add-card" onClick={() => { setDraft(initialDraft()); setSection('transactions') }}><span>＋</span><b>Add a transaction</b><small>Capture a little detail</small></button></div>
+          <div className="summary-grid">
+            {totals.length ? totals.map(total => <article className="summary-card" key={total.currency}>
+              <div className="card-top"><span className="currency-code">{total.currency}</span><span className="card-menu">•••</span></div>
+              <div className="metric-label">Net balance</div>
+              <strong className={total.net.startsWith('-') ? 'metric negative' : 'metric'}>{total.currency} {total.net}</strong>
+              <div className="metric-foot"><span className="income-text">↗ {total.income}</span><span className="expense-text">↘ {total.expenses}</span></div>
+              <div className="card-accent" />
+            </article>) : <div className="empty-card"><span>◌</span><b>No activity in this date range</b><p>Create a transaction to see your currency totals here.</p></div>}
+            <button className="add-card" onClick={() => { setDraft(initialDraft()); setSection('transactions') }}><span>＋</span><b>Add a transaction</b><small>Capture a little detail</small></button>
+          </div>
           <div className="section-row"><div><h2>Recent activity</h2><p>Your latest money moves</p></div><button className="text-button" onClick={() => setSection('transactions')}>See all transactions <span>→</span></button></div>
           <div className="table-card"><TransactionTable items={recentTransactions} onEdit={editTransaction} onDelete={removeTransaction} empty="No transactions yet. Add one to get started." /></div>
         </>}
         {section === 'categories' && <div className="content-columns"><section className="panel"><div className="panel-heading"><div><h2>{editingCategory ? 'Rename category' : 'Add a category'}</h2><p>Names are private to your account.</p></div><span className="panel-icon">◈</span></div><form className="stack-form" onSubmit={submitCategory}><label>Category name<input required maxLength={80} value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="e.g. Groceries" /></label><div className="form-actions"><button type="submit" className="primary" disabled={busy}>{editingCategory ? 'Save changes' : 'Add category'}</button>{editingCategory && <button type="button" className="quiet-button" onClick={() => { setEditingCategory(null); setCategoryName('') }}>Cancel</button>}</div></form></section><section className="panel list-panel"><div className="panel-heading"><div><h2>All categories <span className="count">{categories.length}</span></h2><p>Used to organize your transactions.</p></div></div>{categories.length ? <ul className="category-list">{categories.map((category, index) => <li key={category.id}><span className={`category-dot dot-${index % 5}`} /><b>{category.name}</b><div className="row-actions"><button onClick={() => { setEditingCategory(category.id); setCategoryName(category.name) }}>Edit</button><button className="danger-link" onClick={() => void removeCategory(category.id)}>Delete</button></div></li>)}</ul> : <div className="inline-empty">No categories yet. Add one to make transactions easier to browse.</div>}</section></div>}
-        {section === 'transactions' && <><section className="panel transaction-form-panel"><div className="panel-heading"><div><h2>{editingTransaction ? 'Edit transaction' : 'Add a transaction'}</h2><p>Amounts stay exact from entry through storage.</p></div><span className="panel-icon">↕</span></div><form className="transaction-form" onSubmit={submitTransaction}><label>Type<select value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}><option value="expense">Expense</option><option value="income">Income</option></select></label><label>Amount<input required inputMode="decimal" pattern="[0-9]+(\.[0-9]+)?" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} placeholder="0.00" /></label><label>Currency<input required maxLength={3} minLength={3} pattern="[A-Za-z]{3}" value={draft.currency} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} /></label><label>Date and time<input required type="datetime-local" value={draft.occurred_at} onChange={e => setDraft({ ...draft, occurred_at: e.target.value })} /></label><label>Category<select value={draft.category_id} onChange={e => setDraft({ ...draft, category_id: e.target.value })}><option value="">No category</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="description-field">Description <span className="optional">Optional</span><input maxLength={500} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="What was it for?" /></label><div className="form-actions full-row"><button className="primary" disabled={busy}>{editingTransaction ? 'Save transaction' : 'Add transaction'}</button>{editingTransaction && <button type="button" className="quiet-button" onClick={() => { setEditingTransaction(null); setDraft(initialDraft()) }}>Cancel edit</button>}</div></form></section><div className="section-row transaction-list-heading"><div><h2>All transactions</h2><p>Newest activity first · 20 per page</p></div><div className="pagination"><button disabled={cursorHistory.length <= 1} onClick={() => { const history = cursorHistory.slice(0, -1); setCursorHistory(history); void loadTransactions(history.at(-1) ?? null) }}>← Newer</button><button disabled={!nextCursor} onClick={() => { const history = [...cursorHistory, nextCursor]; setCursorHistory(history); void loadTransactions(nextCursor) }}>Older →</button></div></div><div className="table-card"><TransactionTable items={transactions} onEdit={editTransaction} onDelete={removeTransaction} empty="No transactions yet. Add one above." /></div></>}
+        {section === 'transactions' && <><section className="panel transaction-form-panel"><div className="panel-heading"><div><h2>{editingTransaction ? 'Edit transaction' : 'Add a transaction'}</h2><p>Amounts stay exact from entry through storage.</p></div><span className="panel-icon">↕</span></div><form className="transaction-form" onSubmit={submitTransaction}><label>Type<select value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}><option value="expense">Expense</option><option value="income">Income</option></select></label><label>Amount<input required inputMode="decimal" pattern="[0-9]+(\.[0-9]+)?" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} placeholder="0.00" /></label><label>Currency<input required maxLength={3} minLength={3} pattern="[A-Za-z]{3}" value={draft.currency} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} /></label><label>Date and time<input required type="datetime-local" value={draft.occurred_at} onChange={e => setDraft({ ...draft, occurred_at: e.target.value })} /></label><label>Category<select value={draft.category_id} onChange={e => setDraft({ ...draft, category_id: e.target.value })}><option value="">No category</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="description-field">Description <span className="optional">Optional</span><input maxLength={500} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="What was it for?" /></label><div className="form-actions full-row"><button className="primary" disabled={busy}>{editingTransaction ? 'Save transaction' : 'Add transaction'}</button>{editingTransaction && <button type="button" className="quiet-button" onClick={() => { setEditingTransaction(null); setDraft(initialDraft()) }}>Cancel edit</button>}</div></form></section><div className="section-row transaction-list-heading"><div><h2>All transactions</h2><p>{transactionRangeLabel}</p></div><div className="pagination"><button disabled={!nextCursor} onClick={() => { if (!nextCursor) return; const history = [...cursorHistory, nextCursor]; setCursorHistory(history); void loadTransactions(nextCursor) }}>← Older</button><button disabled={cursorHistory.length <= 1} onClick={() => { const history = cursorHistory.slice(0, -1); setCursorHistory(history); void loadTransactions(history.at(-1) ?? null) }}>Newer →</button></div></div><div className="table-card"><TransactionTable items={transactions} onEdit={editTransaction} onDelete={removeTransaction} empty="No transactions yet. Add one above." /></div></>}
       </section>
     </main>
   </div>

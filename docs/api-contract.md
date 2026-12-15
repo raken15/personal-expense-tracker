@@ -7,7 +7,7 @@ Routes:
 - GET /api/v1/me.
 - GET/POST /api/v1/categories; PATCH/DELETE /api/v1/categories/{id}; soft delete.
 - GET/POST /api/v1/transactions; GET/PATCH/DELETE /api/v1/transactions/{id}; soft delete.
-- GET /api/v1/transactions?limit=50&cursor=... newest first by occurred_at DESC,id DESC; limit 1..100.
+- GET /api/v1/transactions?limit=50&cursor=... newest first by occurred_at DESC,id DESC; limit 1..100. The response includes `items`, `next_cursor`, and `total_count`, the count of the caller's active transactions independent of the cursor.
 - GET /api/v1/reports/summary?from=YYYY-MM-DD&to=YYYY-MM-DD; inclusive UTC dates, max 366 days, totals grouped by currency.
 
 Transaction body: {"kind":"expense","amount":"12.34","currency":"USD","occurred_at":"2026-12-12T10:30:00Z","category_id":"uuid","description":"Lunch"}. kind income|expense. Amount positive decimal string, max 12 integer digits and currency minor unit precision (up to 3); reject excess scale. Category must be caller-owned and active. Description max 500 Unicode scalar values. Return decimal string, never JSON number.

@@ -48,6 +48,7 @@ pub struct ListQuery {
 pub struct TransactionPage {
     items: Vec<Transaction>,
     next_cursor: Option<String>,
+    total_count: i64,
 }
 
 fn validate(input: TransactionInput) -> Result<(TransactionInput, Decimal), StatusCode> {
@@ -130,6 +131,13 @@ pub async fn list(
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
     let cursor = query.cursor.map(parse_cursor).transpose()?;
+    let total_count = sqlx::query_scalar::<_, i64>(
+        "SELECT COUNT(*) FROM transactions WHERE user_id=$1 AND deleted_at IS NULL",
+    )
+    .bind(account.id)
+    .fetch_one(state.pool())
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     let rows = sqlx::query_as::<_, Transaction>(
         "SELECT id,kind,amount::text AS amount,currency,occurred_at,category_id,category_name_snapshot AS category_name,description,created_at,updated_at FROM transactions WHERE user_id=$1 AND deleted_at IS NULL AND ($2::timestamptz IS NULL OR (occurred_at,id)<($2,$3)) ORDER BY occurred_at DESC,id DESC LIMIT $4",
     )
@@ -147,7 +155,11 @@ pub async fn list(
     } else {
         None
     };
-    Ok(Json(TransactionPage { items, next_cursor }))
+    Ok(Json(TransactionPage {
+        items,
+        next_cursor,
+        total_count,
+    }))
 }
 
 pub async fn get(

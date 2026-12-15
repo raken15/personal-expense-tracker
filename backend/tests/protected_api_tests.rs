@@ -219,6 +219,7 @@ async fn categories_transactions_pagination_and_summaries_are_owner_scoped() {
     let first_page = send(app_a.clone(), "GET", "/transactions?limit=1", None).await;
     let first_page = response_json(first_page).await;
     assert_eq!(first_page["items"].as_array().expect("first page").len(), 1);
+    assert_eq!(first_page["total_count"], 2);
     let cursor = first_page["next_cursor"].as_str().expect("next cursor");
     let second_page = send(
         app_a.clone(),
@@ -227,13 +228,14 @@ async fn categories_transactions_pagination_and_summaries_are_owner_scoped() {
         None,
     )
     .await;
+    let second_page = response_json(second_page).await;
     assert_eq!(
-        response_json(second_page).await["items"]
-            .as_array()
-            .expect("second page")
-            .len(),
+        second_page["items"].as_array().expect("second page").len(),
         1
     );
+    assert_eq!(second_page["total_count"], 2);
+    let other_owner_page = send(app_b.clone(), "GET", "/transactions?limit=1", None).await;
+    assert_eq!(response_json(other_owner_page).await["total_count"], 0);
     let oversized_page = send(app_a.clone(), "GET", "/transactions?limit=101", None).await;
     assert_eq!(oversized_page.status(), StatusCode::UNPROCESSABLE_ENTITY);
 
@@ -334,6 +336,8 @@ async fn categories_transactions_pagination_and_summaries_are_owner_scoped() {
     )
     .await;
     assert_eq!(deleted_income_read.status(), StatusCode::NOT_FOUND);
+    let page_after_delete = send(app_a.clone(), "GET", "/transactions?limit=1", None).await;
+    assert_eq!(response_json(page_after_delete).await["total_count"], 1);
     let summary_after_income_delete = send(
         app_a.clone(),
         "GET",
