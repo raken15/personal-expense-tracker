@@ -1,6 +1,6 @@
 # Live Acceptance Results
 
-**Status:** Closed with explicitly deferred live checks
+**Status:** Closed; owner-reported live checks recorded
 **Date:** 2026-12-15
 
 ## Prerequisites and startup
@@ -41,15 +41,11 @@ Checks performed during this continuation:
 | Reversed summary date range (`2026-12-16` through `2026-12-15`) | Initially, clicking Update showed no message. After adding error handling for summary requests, it showed `Unprocessable Entity`; the existing summary remained visible. |
 | Sign out and sign back in | Sign-out returned to the welcome/sign-in screen; signing in again succeeded and the overview loaded. |
 | First-page transaction range and controls | The Transactions screen showed `Showing 1–2 of 2 transactions`. After the arrow-label correction, the owner confirmed `← Older` on the left and `Newer →` on the right. |
-| Pagination navigation with temporary page size 3 | Owner accepted pagination based on successful navigation across 3 pages with 8 transactions. The normal 20-row page size was restored after the check. This does not verify pagination with more than 20 transactions at the normal page size. |
-| Invalid transaction datetime input | Deferred; not tested. |
+| Pagination with normal page size | Owner reported successful navigation across 2 pages with 25 transactions at the normal page size of 20; behavior was as expected. |
+| Pagination navigation with temporary page size 3 | Owner accepted successful navigation across 3 pages with 8 transactions. The normal 20-row page size was restored after the check. |
+| Delete first and last row on a later page | Owner reported going to page 2 and deleting both the top and bottom rows; both behaved correctly in all aspects. |
+| Invalid transaction datetime input | Owner reported trying invalid day, month, year, hour, and minute values. Browser controls prevented invalid values from being entered and did not accept or normalize them; this confirms client-side validation, not API validation. |
 
-## Deferred / not tested
+## Remaining notes
 
-- Pagination with more than 20 transactions at the normal page size of 20.
-- Recovery after deleting the last row on a later page.
-- Invalid transaction datetime input.
-
-The owner deferred further live acceptance checks. Five `TEMP PAGINATION` transactions were previously noted; their cleanup status remains unknown. No account data was accessed or changed for this close-out.
-
-Complete any additional release checks when next planned in [testing, security, and operations acceptance](./testing-security-operations.md). Production deployment, monitoring/alerts, backup and restore, and CI security automation remain outside this local acceptance close-out.
+The owner confirmed cleanup of the previously noted five `TEMP PAGINATION` transactions completed successfully. No account data was accessed or changed for this documentation update. Production deployment, monitoring/alerts, backup and restore, and CI security automation remain outside this local acceptance close-out; see [testing, security, and operations acceptance](./testing-security-operations.md).
