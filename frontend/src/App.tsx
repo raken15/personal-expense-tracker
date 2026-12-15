@@ -6,12 +6,13 @@ type Transaction = {
   id: string; kind: 'income' | 'expense'; amount: string; currency: string
   occurred_at: string; category_id: string | null; category_name: string | null; description: string | null
 }
-type TransactionPage = { items: Transaction[]; next_cursor: string | null }
+type TransactionPage = { items: Transaction[]; next_cursor: string | null; total_count: number }
 type CurrencyTotal = { currency: string; income: string; expenses: string; net: string }
 type Section = 'overview' | 'transactions' | 'categories'
 type Draft = { kind: 'expense' | 'income'; amount: string; currency: string; occurred_at: string; category_id: string; description: string }
 
 const API_URL = (import.meta.env.VITE_API_URL || 'http://127.0.0.1:3000').replace(/\/$/, '')
+const TRANSACTION_PAGE_SIZE = 20
 const REAUTH_MESSAGE = 'Your sign-in session needs attention. Sign in again to continue.'
 const formatLocalDateTime = (date: Date) => {
   const local = new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
@@ -52,6 +53,7 @@ function Dashboard({ audience }: { audience: string }) {
   const [categories, setCategories] = useState<Category[]>([])
   const [transactions, setTransactions] = useState<Transaction[]>([])
   const [nextCursor, setNextCursor] = useState<string | null>(null)
+  const [totalTransactionCount, setTotalTransactionCount] = useState(0)
   const [cursorHistory, setCursorHistory] = useState<(string | null)[]>([null])
   const [totals, setTotals] = useState<CurrencyTotal[]>([])
   const [from, setFrom] = useState(INITIAL_MONTH)
@@ -87,26 +89,34 @@ function Dashboard({ audience }: { audience: string }) {
 
   const loadCategories = useCallback(async () => setCategories(await api<Category[]>('/categories')), [api])
   const loadTransactions = useCallback(async (cursor: string | null = null) => {
-    const params = new URLSearchParams({ limit: '20' })
+    const params = new URLSearchParams({ limit: String(TRANSACTION_PAGE_SIZE) })
     if (cursor) params.set('cursor', cursor)
     const page = await api<TransactionPage>(`/transactions?${params}`)
-    setTransactions(page.items); setNextCursor(page.next_cursor)
+    setTransactions(page.items); setNextCursor(page.next_cursor); setTotalTransactionCount(page.total_count)
   }, [api])
   const loadTotals = useCallback(async () => {
     const params = new URLSearchParams({ from, to })
     try { setTotals(await api<CurrencyTotal[]>(`/reports/summary?${params}`)) }
     catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not load summary.') }
   }, [api, from, to])
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (history: (string | null)[] = cursorHistory) => {
     setBusy(true); setNotice('')
-    try { await Promise.all([loadCategories(), loadTransactions(cursorHistory.at(-1) ?? null), loadTotals()]) }
+    try { await Promise.all([loadCategories(), loadTransactions(history.at(-1) ?? null), loadTotals()]) }
     catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not load your data.') }
     finally { setBusy(false) }
   }, [cursorHistory, loadCategories, loadTransactions, loadTotals])
 
-  useEffect(() => { if (isAuthenticated) void Promise.resolve().then(refresh) }, [isAuthenticated, refresh])
+  useEffect(() => { if (isAuthenticated) void Promise.resolve().then(() => refresh()) }, [isAuthenticated, refresh])
 
   const recentTransactions = useMemo(() => transactions.slice(0, 5), [transactions])
+  const transactionRangeStart = (cursorHistory.length - 1) * TRANSACTION_PAGE_SIZE + 1
+  const transactionRangeEnd = Math.min(transactionRangeStart + transactions.length - 1, totalTransactionCount)
+  const transactionRangeLabel = totalTransactionCount === 0
+    ? 'No transactions'
+    : transactions.length === 0
+      ? `No transactions on this page · ${totalTransactionCount} total`
+      : `Showing ${transactionRangeStart}–${transactionRangeEnd} of ${totalTransactionCount} transaction${totalTransactionCount === 1 ? '' : 's'}`
+
   async function submitCategory(event: FormEvent) {
     event.preventDefault(); setBusy(true); setNotice('')
     try {
@@ -131,7 +141,13 @@ function Dashboard({ audience }: { audience: string }) {
   }
   async function removeTransaction(id: string) {
     if (!window.confirm('Delete this transaction?')) return
-    try { await api(`/transactions/${id}`, { method: 'DELETE' }); await refresh() }
+    const moveBack = cursorHistory.length > 1 && transactions.length === 1
+    const history = moveBack ? cursorHistory.slice(0, -1) : cursorHistory
+    try {
+      await api(`/transactions/${id}`, { method: 'DELETE' })
+      if (moveBack) setCursorHistory(history)
+      await refresh(history)
+    }
     catch (cause) { setNotice(cause instanceof Error ? cause.message : 'Could not delete transaction.') }
   }
   function editTransaction(item: Transaction) {
@@ -158,7 +174,7 @@ function Dashboard({ audience }: { audience: string }) {
           <div className="table-card"><TransactionTable items={recentTransactions} onEdit={editTransaction} onDelete={removeTransaction} empty="No transactions yet. Add one to get started." /></div>
         </>}
         {section === 'categories' && <div className="content-columns"><section className="panel"><div className="panel-heading"><div><h2>{editingCategory ? 'Rename category' : 'Add a category'}</h2><p>Names are private to your account.</p></div><span className="panel-icon">◈</span></div><form className="stack-form" onSubmit={submitCategory}><label>Category name<input required maxLength={80} value={categoryName} onChange={e => setCategoryName(e.target.value)} placeholder="e.g. Groceries" /></label><div className="form-actions"><button type="submit" className="primary" disabled={busy}>{editingCategory ? 'Save changes' : 'Add category'}</button>{editingCategory && <button type="button" className="quiet-button" onClick={() => { setEditingCategory(null); setCategoryName('') }}>Cancel</button>}</div></form></section><section className="panel list-panel"><div className="panel-heading"><div><h2>All categories <span className="count">{categories.length}</span></h2><p>Used to organize your transactions.</p></div></div>{categories.length ? <ul className="category-list">{categories.map((category, index) => <li key={category.id}><span className={`category-dot dot-${index % 5}`} /><b>{category.name}</b><div className="row-actions"><button onClick={() => { setEditingCategory(category.id); setCategoryName(category.name) }}>Edit</button><button className="danger-link" onClick={() => void removeCategory(category.id)}>Delete</button></div></li>)}</ul> : <div className="inline-empty">No categories yet. Add one to make transactions easier to browse.</div>}</section></div>}
-        {section === 'transactions' && <><section className="panel transaction-form-panel"><div className="panel-heading"><div><h2>{editingTransaction ? 'Edit transaction' : 'Add a transaction'}</h2><p>Amounts stay exact from entry through storage.</p></div><span className="panel-icon">↕</span></div><form className="transaction-form" onSubmit={submitTransaction}><label>Type<select value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}><option value="expense">Expense</option><option value="income">Income</option></select></label><label>Amount<input required inputMode="decimal" pattern="[0-9]+(\.[0-9]+)?" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} placeholder="0.00" /></label><label>Currency<input required maxLength={3} minLength={3} pattern="[A-Za-z]{3}" value={draft.currency} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} /></label><label>Date and time<input required type="datetime-local" value={draft.occurred_at} onChange={e => setDraft({ ...draft, occurred_at: e.target.value })} /></label><label>Category<select value={draft.category_id} onChange={e => setDraft({ ...draft, category_id: e.target.value })}><option value="">No category</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="description-field">Description <span className="optional">Optional</span><input maxLength={500} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="What was it for?" /></label><div className="form-actions full-row"><button className="primary" disabled={busy}>{editingTransaction ? 'Save transaction' : 'Add transaction'}</button>{editingTransaction && <button type="button" className="quiet-button" onClick={() => { setEditingTransaction(null); setDraft(initialDraft()) }}>Cancel edit</button>}</div></form></section><div className="section-row transaction-list-heading"><div><h2>All transactions</h2><p>Newest activity first · 20 per page</p></div><div className="pagination"><button disabled={cursorHistory.length <= 1} onClick={() => { const history = cursorHistory.slice(0, -1); setCursorHistory(history); void loadTransactions(history.at(-1) ?? null) }}>← Newer</button><button disabled={!nextCursor} onClick={() => { const history = [...cursorHistory, nextCursor]; setCursorHistory(history); void loadTransactions(nextCursor) }}>Older →</button></div></div><div className="table-card"><TransactionTable items={transactions} onEdit={editTransaction} onDelete={removeTransaction} empty="No transactions yet. Add one above." /></div></>}
+        {section === 'transactions' && <><section className="panel transaction-form-panel"><div className="panel-heading"><div><h2>{editingTransaction ? 'Edit transaction' : 'Add a transaction'}</h2><p>Amounts stay exact from entry through storage.</p></div><span className="panel-icon">↕</span></div><form className="transaction-form" onSubmit={submitTransaction}><label>Type<select value={draft.kind} onChange={e => setDraft({ ...draft, kind: e.target.value as Draft['kind'] })}><option value="expense">Expense</option><option value="income">Income</option></select></label><label>Amount<input required inputMode="decimal" pattern="[0-9]+(\.[0-9]+)?" value={draft.amount} onChange={e => setDraft({ ...draft, amount: e.target.value })} placeholder="0.00" /></label><label>Currency<input required maxLength={3} minLength={3} pattern="[A-Za-z]{3}" value={draft.currency} onChange={e => setDraft({ ...draft, currency: e.target.value.toUpperCase() })} /></label><label>Date and time<input required type="datetime-local" value={draft.occurred_at} onChange={e => setDraft({ ...draft, occurred_at: e.target.value })} /></label><label>Category<select value={draft.category_id} onChange={e => setDraft({ ...draft, category_id: e.target.value })}><option value="">No category</option>{categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label><label className="description-field">Description <span className="optional">Optional</span><input maxLength={500} value={draft.description} onChange={e => setDraft({ ...draft, description: e.target.value })} placeholder="What was it for?" /></label><div className="form-actions full-row"><button className="primary" disabled={busy}>{editingTransaction ? 'Save transaction' : 'Add transaction'}</button>{editingTransaction && <button type="button" className="quiet-button" onClick={() => { setEditingTransaction(null); setDraft(initialDraft()) }}>Cancel edit</button>}</div></form></section><div className="section-row transaction-list-heading"><div><h2>All transactions</h2><p>{transactionRangeLabel}</p></div><div className="pagination"><button disabled={!nextCursor} onClick={() => { if (!nextCursor) return; const history = [...cursorHistory, nextCursor]; setCursorHistory(history); void loadTransactions(nextCursor) }}>← Older</button><button disabled={cursorHistory.length <= 1} onClick={() => { const history = cursorHistory.slice(0, -1); setCursorHistory(history); void loadTransactions(history.at(-1) ?? null) }}>Newer →</button></div></div><div className="table-card"><TransactionTable items={transactions} onEdit={editTransaction} onDelete={removeTransaction} empty="No transactions yet. Add one above." /></div></>}
       </section>
     </main>
   </div>
