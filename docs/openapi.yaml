@@ -148,12 +148,17 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [items, next_cursor]
+                required: [items, next_cursor, total_count]
                 properties:
                   items:
                     type: array
                     items: { $ref: '#/components/schemas/Transaction' }
                   next_cursor: { type: [string, 'null'] }
+                  total_count:
+                    type: integer
+                    format: int64
+                    minimum: 0
+                    description: Count of the authenticated user's active transactions, independent of the cursor.
         '401': { $ref: '#/components/responses/Unauthorized' }
         '429': { $ref: '#/components/responses/RateLimited' }
     post:
