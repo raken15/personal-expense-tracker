@@ -1,27 +1,64 @@
-# Personal Expense Tracker Architecture
+# Architecture
 
-## Status
-Milestones 1 through 5 are implemented in code, and Milestone 6 acceptance close-out is documented. Backend acceptance checks pass, including PostgreSQL-backed category, transaction, pagination, and summary route checks. The transaction list response includes the authenticated user's active-transaction count; the frontend displays the current row range and places Older before Newer. The API has a bounded PostgreSQL pool, database readiness, Auth0 RS256/JWKS validation, atomic internal account provisioning at `/api/v1/me`, consistent problem responses, request IDs, explicit CORS, body limits, process-local rate limits, and structured privacy-safe request logs. Decimal-safe money and currency rules and PostgreSQL migrations for users, external identities, categories, and transactions are implemented. The frontend uses Auth0 with memory-only tokens and provides category, transaction, and per-currency summary screens. Live checks verified sign-in/out, category and transaction flows, currency-separated summaries, and invalid amount/currency handling. The owner reported successful pagination across 2 pages with 25 transactions at the normal page size of 20 and correct recovery after deleting both the top and bottom rows on page 2. Browser controls prevented invalid date/time components from being entered; this confirms client-side validation, not API validation. An earlier check with 8 transactions across 3 pages at a temporary page size of 3 was also owner-accepted. See [live acceptance results](docs/acceptance-results.md).
+## Overview
 
-## Product
-A public multi-user application for recording income and expenses, with user-owned transactions and categories. The MVP supports multiple currencies but keeps totals separate and does not convert.
+Personal Expense Tracker is a private, multi-user application for recording income and expenses. A React frontend authenticates with Auth0 and sends access tokens to a Rust API. The API validates each token, resolves the caller to an internal account, and accesses PostgreSQL using owner-scoped queries.
 
-## System
-A modular monolith: one Rust/Axum/Tokio API using SQLx and PostgreSQL, with a separate React/TypeScript/Vite frontend and Auth0 identity provider. Production requires HTTPS, secure configuration, privacy-safe logs, monitoring, and restorable backups. Hosting and CI vendor remain future choices.
+```mermaid
+flowchart LR
+    Browser["React + TypeScript frontend"] -->|"Sign in / access token"| Auth0["Auth0"]
+    Browser -->|"Bearer API requests"| API["Rust API"]
+    API -->|"Fetch JWKS signing keys"| Auth0
+    API -->|"SQLx queries"| DB[("PostgreSQL")]
+```
 
-## Boundaries and decisions
-Backend capabilities initially cover identity, categories, transactions, and reporting. Keep HTTP, application use cases, domain rules, and persistence distinct where useful. Auth0/JWKS validation stays behind an authentication boundary; account provisioning is an application service; domain code uses internal UUIDs. Local configuration separates the runtime database URL from the migration URL; see docs/local-postgres.md.
+## Current state
 
-- Authentication: Auth0 Authorization Code + PKCE; in-memory browser token handling and bearer API access tokens. API validates issuer, audience, signature, expiry and required subject. Email verification is not required for MVP; email is optional profile data. See ADR 006 and docs/authentication.md.
-- Ownership: internal user IDs, owner-scoped queries, and composite foreign keys; PostgreSQL RLS is out of MVP. See ADR 005 and docs/data-model.md.
-- Money: bounded PostgreSQL NUMERIC with range, scale, and currency-precision checks; Rust decimal; JSON decimal strings. The unconstrained SQL type prevents PostgreSQL from silently rounding before checks. See ADR 003.
-- Currency: supported, versioned ISO 4217 allow-list from the SIX 2026-09-17 snapshot; reports remain separated by currency and conversion is out of scope. See ADR 004.
-- Category snapshots: transactions retain the category name captured at transaction creation or update. Later category renames and soft deletes do not rewrite historical transaction names.
+The API and frontend implement the core product flows: Auth0 sign-in, category and transaction management, cursor-based transaction browsing, and date-filtered summaries. Live acceptance with the configured Auth0 application and PostgreSQL database is documented in [acceptance results](docs/acceptance-results.md).
 
-API and machine-readable OpenAPI contracts are in docs/api-contract.md and docs/openapi.yaml. Persistence rules are in docs/data-model.md; testing, security, and operations acceptance is in docs/testing-security-operations.md.
+The application is intended to run locally. Public production operation still requires deployment-specific configuration, monitoring, tested backup and restore procedures, and a defined data export, deletion, and retention policy.
 
-## Planned layout
-backend/ Rust API; frontend/ React app; tests/ cross-cutting tests; docs/ contracts and ADRs; .github/workflows/ CI definitions. Docker, WSL, and provider-specific hosting are not assumed.
+## Product and data rules
 
-## Implementation sequence
-Milestones 1 through 5 established the projects, money and currency rules, PostgreSQL migrations, Auth0 validation, identity provisioning, shared API boundary controls, and frontend product flows. Milestone 6 completes full-stack acceptance and operational documentation. The detailed sequence and completion checks are in IMPLEMENTATION_PLAN.md. Apply the acceptance gates in docs/testing-security-operations.md. Account deletion and retention policy must be settled before public launch, but do not block local implementation.
+- Each user's categories and transactions are private to that account.
+- Income and expenses are recorded as decimal-safe amounts.
+- Summaries group totals by currency; the application does not convert currencies.
+- A transaction keeps the category name captured when it is created or updated. Later category changes do not rewrite that historical name.
+- Dates in summary filters use inclusive UTC date ranges.
+
+## Components and stack
+
+| Component | Implementation | Responsibility |
+| --- | --- | --- |
+| Frontend | TypeScript, React, Vite, CSS, Auth0 React SDK | Sign-in experience, overview, category and transaction screens |
+| Identity | Auth0, Authorization Code + PKCE | User sign-in and API access-token issuance |
+| API | Rust 2024, Axum, Tokio, Serde, `jsonwebtoken`, `reqwest` with rustls | Token validation, account mapping, input validation, product routes, and shared HTTP policies |
+| Persistence | PostgreSQL, SQLx, SQL migrations, `rust_decimal` | Persistent accounts, external identities, categories, transactions, and exact monetary values |
+| Diagnostics | `tracing`, `tracing-subscriber` | Structured JSON request logs |
+
+The backend is a modular monolith built with Axum, Tokio, and SQLx. Authentication, account provisioning, domain rules, HTTP handling, and persistence are kept in distinct boundaries where useful.
+
+## Security and persistence
+
+- Auth0 uses Authorization Code + PKCE; the frontend keeps access tokens in memory.
+- The API validates token signature, issuer, audience, expiry, and subject using Auth0 signing keys.
+- Application records are scoped to the authenticated internal user ID. Composite database constraints reinforce ownership relationships.
+- Runtime and migration database credentials are separate; local secrets stay in ignored environment files.
+- CORS is explicitly configured. Request limits, process-local rate limits, request IDs, and privacy-safe structured logs apply at the API boundary.
+
+## Key decisions
+
+- [Authentication](docs/decisions/006-auth0-api-authentication.md): Auth0 tokens are validated by the API; internal account IDs drive authorization.
+- [Data isolation](docs/decisions/005-user-data-isolation.md): owner-scoped access and database constraints protect user data.
+- [Decimal money](docs/decisions/003-decimal-money-representation.md): exact decimal values are used across persistence and API boundaries.
+- [Multiple currencies](docs/decisions/004-multi-currency-support.md): currencies are supported independently and are not converted.
+- [Modular monolith](docs/decisions/001-modular-monolith.md): one API service with distinct internal boundaries.
+
+## Further documentation
+
+- [API contract](docs/api-contract.md) and [OpenAPI schema](docs/openapi.yaml)
+- [Authentication](docs/authentication.md)
+- [Data model](docs/data-model.md)
+- [Testing, security, and operations](docs/testing-security-operations.md)
+- [Local PostgreSQL setup](docs/local-postgres.md)
+- [Implementation plan](IMPLEMENTATION_PLAN.md)

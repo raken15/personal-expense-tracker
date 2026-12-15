@@ -1,26 +1,99 @@
 # Personal Expense Tracker
 
-Public, multi-user application for tracking income and expenses with Rust and React. The API connects to PostgreSQL, checks database readiness, validates Auth0 access tokens, maps identities to internal accounts, and applies shared HTTP error, CORS, body-size, rate-limit, and request-logging policies. The frontend includes Auth0 sign-in, a currency-separated overview, and category and transaction management screens.
+**Know where your money goes.**
 
-## MVP
-- Auth0 sign-in and API access tokens; the API validates identity and owns authorization.
-- User-owned categories and transactions with tenant-safe persistence.
-- Multiple ISO 4217 currencies, kept separate in reports; no conversion.
-- Decimal-safe amounts across database, API, and frontend.
+A private, multi-user app for recording income and expenses, organizing transactions, and understanding spending over time. Built with a Rust API and a React frontend.
 
-## Technology
-The planned MVP stack is Rust, Axum, Tokio, SQLx, PostgreSQL, React, TypeScript, Vite, and Auth0. The initialized API currently uses Axum and Tokio; the frontend uses React, TypeScript, and Vite. ADR 006 records the current authentication choice. ADR 002 is historical and superseded. Rust and npm dependency lockfiles are checked in.
+## What it does
+
+- Record, edit, browse, and remove income and expense transactions.
+- Organize transactions with personal categories and optional descriptions.
+- Review recent activity and date-filtered income, expenses, and net totals.
+- Keep totals separate for each currency; amounts use decimal-safe handling.
+- Sign in with Auth0. The API validates access tokens and scopes data to the signed-in user.
+
+The core app flows are implemented. Running the app locally requires PostgreSQL and Auth0 configuration; this repository does not provide a hosted public demo.
+
+## Product showcase
+
+A quick tour from the welcome screen through the signed-in workspace. Screenshots follow the numbered product flow.
+
+| 01 · Landing | 02 · Sign in |
+| --- | --- |
+| ![Personal Expense Tracker landing page](docs/images/showcase-01-landing.png) | ![Auth0 sign-in page for Personal Expense Tracker](docs/images/showcase-02-sign-in.png) |
+
+| 03 · Overview | 04 · Transactions |
+| --- | --- |
+| ![Overview with currency-separated summaries and recent activity](docs/images/showcase-03-overview.png) | ![Transaction form and paginated transaction list](docs/images/showcase-04-transactions.png) |
+
+| 05 · Categories |
+| --- |
+| ![Category management page](docs/images/showcase-05-categories.png) |
+
+## Technology and engineering
+
+| Area | Technologies |
+| --- | --- |
+| Languages and toolchain | Rust 2024 (toolchain 1.100.0), TypeScript 7, SQL, CSS; Node.js 24+ |
+| Frontend | React 19, React DOM, Auth0 React SDK 2.31, Vite 8, `@vitejs/plugin-react`, Oxlint |
+| API | Axum 0.8, Tokio, SQLx 0.9, Serde/JSON, `rust_decimal`, `chrono`, `uuid` |
+| Identity and HTTP | Auth0 Authorization Code + PKCE; `jsonwebtoken`, `reqwest` with rustls, `tower-http` CORS |
+| Supporting crates | `base64`, `dotenvy`, `unicode-normalization`, `tracing`, `tracing-subscriber` |
+| Persistence and contracts | PostgreSQL, SQLx migrations, constrained `NUMERIC` amounts, OpenAPI 3.1 |
+| Quality and testing | `rustfmt`, Clippy, Cargo unit/integration tests, TypeScript build checks, Oxlint; test crates `tower` and `aws-lc-rs` |
+
+### Engineering highlights
+
+- **Financial correctness:** Exact decimal values are preserved across the UI, API, and PostgreSQL. Currency precision is validated, and reports keep currencies separate.
+- **Tenant isolation:** Authenticated identities map to internal account IDs; owner-scoped queries and database constraints protect user data.
+- **Hardened API boundary:** Explicit CORS, a 64 KiB JSON body limit, process-local rate limits, consistent problem responses, request IDs, and privacy-safe logs.
+- **Testable persistence:** SQL migrations and PostgreSQL integration tests cover schema constraints and protected product flows.
+
+The [backend crate manifest](backend/Cargo.toml) and [frontend package manifest](frontend/package.json) list direct dependencies; the checked-in lockfiles record resolved versions.
 
 ## Run locally
-Follow [local PostgreSQL setup](docs/local-postgres.md), copy `backend/.env.example` to `backend/.env`, and configure the runtime and Auth0 API values. Follow [frontend and Auth0 setup](docs/frontend-setup.md) to set up the Auth0 SPA and copy `frontend/.env.example` to `frontend/.env.local`. Start the API from `backend` with `cargo run --locked --bin personal-expense-tracker-api` (http://127.0.0.1:3000/health/live), then start Vite with `cd frontend; npm ci; npm run dev`. Keep the frontend origin in `API_ALLOWED_ORIGINS`; the defaults permit the usual localhost Vite origins. The frontend requires Node.js 24 or newer.
 
-## Documentation
-Start with [architecture](ARCHITECTURE.md). Detailed contracts: [authentication](docs/authentication.md), [API](docs/api-contract.md), [OpenAPI 3.1 schema](docs/openapi.yaml), [data model](docs/data-model.md), [testing/security/operations](docs/testing-security-operations.md), and [dependency policy](docs/dependency-policy.md). Decision records are in [docs/decisions](docs/decisions/).
+You'll need Rust (using the repository's [`rust-toolchain.toml`](rust-toolchain.toml)), PostgreSQL, and Node.js 24 or newer.
 
-## Database setup
-See [local PostgreSQL setup](docs/local-postgres.md) for native Windows service, separate role, connection URL, migration, readiness, and persistence verification instructions. The API uses `DATABASE_URL`; `cargo run --bin migrate` uses `MIGRATION_DATABASE_URL`. Keep these roles separate and keep `backend/.env` untracked.
+1. Set up PostgreSQL and the backend environment by following [local PostgreSQL setup](docs/local-postgres.md). Keep `backend/.env` local and untracked.
+2. Configure an Auth0 Single Page Application and the frontend environment by following [frontend and Auth0 setup](docs/frontend-setup.md).
+3. From the repository root, apply the database migration and start the API:
 
-To run PostgreSQL integration checks, use a separate disposable database and set its URL as directed in the test instructions. Do not use the persistent product database for cleanup-capable checks.
+   ```powershell
+   cd backend
+   cargo run --locked --bin migrate
+   cargo run --locked --bin personal-expense-tracker-api
+   ```
 
-## Status
-Milestones 1 through 5 are implemented in code, and Milestone 6 acceptance close-out is documented. Auth0/PostgreSQL browser checks verified sign-in, category and transaction flows, currency-separated summaries, precision and unsupported-currency rejection, and sign-out; results are in [live acceptance results](docs/acceptance-results.md). The transaction API returns an owner-scoped active count, and the UI presents a row range with Older on the left and Newer on the right. The owner reported successful pagination across 2 pages with 25 transactions at the normal page size of 20, and correct recovery after deleting both the top and bottom rows on page 2. Browser controls prevented invalid date/time components from being entered; this confirms client-side validation, not API validation. An earlier check with 8 transactions across 3 pages at a temporary page size of 3 was also owner-accepted. The API hardening foundation includes modular account/auth/API boundaries, consistent problem responses and request IDs, configured CORS, a 64 KiB JSON body limit, process-local IP/account rate limits, and privacy-safe JSON request logs. Docker and WSL are not required.
+   The migration command finishes before the API starts. Leave the API running in this terminal. Its liveness endpoint is [http://127.0.0.1:3000/health/live](http://127.0.0.1:3000/health/live).
+
+4. In a second terminal, start the frontend:
+
+   ```powershell
+   cd frontend
+   npm ci
+   npm run dev
+   ```
+
+   Open the Vite URL shown in the terminal. Keep its origin consistent in the Auth0 application settings and the API's `API_ALLOWED_ORIGINS`.
+
+## Project documentation
+
+- [Architecture](ARCHITECTURE.md)
+- [Authentication](docs/authentication.md)
+- [API contract](docs/api-contract.md) and [OpenAPI schema](docs/openapi.yaml)
+- [Data model](docs/data-model.md)
+- [Testing, security, and operations](docs/testing-security-operations.md)
+- [Dependency policy](docs/dependency-policy.md)
+- [Decision records](docs/decisions/)
+
+## Checks
+
+Frontend checks run from `frontend`:
+
+```powershell
+npm run lint
+npm run build
+```
+
+Backend tests run from `backend` with `cargo test --locked`. PostgreSQL integration tests require a separate disposable test database; see [local PostgreSQL setup](docs/local-postgres.md#integration-database). Do not point cleanup-capable tests at your persistent local database.
