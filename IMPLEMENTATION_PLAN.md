@@ -18,8 +18,8 @@ This plan is the agreed sequence for implementing the local MVP. Work one milest
 - **Milestone 3d: complete.** Separated account provisioning from Auth0 token verification and HTTP routing; added shared problem responses, request IDs, explicit CORS, a 64 KiB JSON request limit, configurable process-local IP/account rate limits, and privacy-safe JSON request logs. Corrected ADR and project status text, API/OpenAPI contract paths and errors, and separated PostgreSQL account/schema integration tests from unit tests that need private module access. Verification: `cargo fmt --check`, `cargo clippy --locked --all-targets -- -D warnings`, `cargo test --locked` (17 unit tests and two PostgreSQL integration tests), frontend build/lint, and Redocly OpenAPI lint passed. Redocly reports only the optional missing license metadata recommendation.
 - **Milestone 4:** complete. Categories, transactions, and currency-separated summaries are implemented and backend route acceptance checks pass.
 - **Milestone 5:** frontend implementation complete; frontend build and lint pass. Live browser acceptance with configured Auth0 and the persistent PostgreSQL database remains for Milestone 6.
-- **Milestone 6:** in progress. Live acceptance on 2026-12-15 verified sign-in/out, category and transaction flows, currency-separated summaries, and invalid amount/currency handling. A summary error-visibility gap found during the reversed-date-range check was fixed and rechecked. The transaction API now returns an owner-scoped active total, and the UI shows the row range with Older on the left and Newer on the right. Focused API, frontend, and OpenAPI checks pass; live pagination beyond 20 and invalid transaction datetime input remain unverified. See [live acceptance results](docs/acceptance-results.md).
-- **Next:** Complete the remaining Milestone 6 acceptance checks and operational documentation.
+- **Milestone 6:** complete (acceptance documentation close-out; explicitly deferred live checks remain untested). Live acceptance on 2026-12-15 verified sign-in/out, category and transaction flows, currency-separated summaries, and invalid amount/currency handling. A summary error-visibility gap found during the reversed-date-range check was fixed and rechecked. The transaction API now returns an owner-scoped active total, and the UI shows the row range with Older on the left and Newer on the right. The owner accepted pagination based on the reported successful navigation across 3 pages with 8 transactions at a temporary page size of 3; the normal page size of 20 was restored. Pagination with more than 20 transactions at the normal page size, recovery after deleting the last row on a later page, and invalid transaction datetime input are deferred and untested. Cleanup status for temporary transactions is unknown; no account data was accessed or changed during this documentation close-out. See [live acceptance results](docs/acceptance-results.md).
+- **Next:** Begin Milestone 7 preparation, keeping it provider-neutral and preparation-only.
 - Start each milestone on a descriptively named branch and do its work there. If several branches are needed, work on them one at a time. Avoid pushing directly to `main` when the repository workflow allows.
 
 ## Milestone 1 — Create the runnable project skeleton
@@ -188,9 +188,25 @@ The shared API CORS, request-size, rate-limit, request-ID, structured-log, liven
 
 Run the local stack using the persistent PostgreSQL setup and the documented Auth0 settings. Require a configured disposable PostgreSQL database when running schema integration checks; a skipped database test does not count as a pass. Check the documented security and financial-integrity cases, then update README, architecture, implementation plan, and related setup instructions to describe what works and how to configure it.
 
-**Verify / done:** The API and frontend work together with the persistent database and Auth0 configured. The acceptance checklist records prerequisites, commands, automated checks, manual checks, and observed results; documentation accurately reflects the implementation.
+**Verify / done:** Full-stack acceptance results, prerequisites, automated checks, and manual checks are documented accurately. Any untested or owner-deferred live scenarios are explicitly labeled; recording a deferral does not mean that check passed.
 
 **Public-launch requirements:** HTTPS, managed secrets, monitoring, tested backups, and a defined data export/deletion/retention policy remain necessary before public launch.
+
+## Milestone 7 — Prepare for deployment readiness
+
+**Scope: preparation only.** This milestone prepares the project for a future deployment decision. Do not deploy the application, provision cloud resources, change production settings, or select hosting/CI providers without the owner's decision. Keep the plan provider-neutral.
+
+### 7a. Map deployment decisions and prerequisites
+
+Document the open choices and constraints for application hosting, managed PostgreSQL, CI, domain and HTTPS, Auth0 production origins/callbacks, and secret management. Compare candidate approaches and their tradeoffs without making provider selections on the owner's behalf.
+
+### 7b. Create a deployment-readiness checklist
+
+Prepare a checklist covering production configuration and query timeouts, HTTPS and managed secrets, CORS and Auth0 production settings, privacy-safe monitoring and alerts, database backup and restore rehearsal, CI dependency and secret scanning, release/rollback preparation, and the data export/deletion/retention policy. Identify prerequisites and decisions that require owner input.
+
+**Deliverable:** A reviewed, provider-neutral deployment-readiness document and an updated implementation plan describing unresolved decisions. No production deployment or cloud resource changes are included.
+
+**Verify / done:** Readiness requirements, open decisions, and owner-dependent prerequisites are documented clearly enough to plan a later implementation/deployment milestone.
 
 ## Working approach
 
